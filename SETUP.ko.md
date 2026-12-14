@@ -6,7 +6,7 @@ Claude Code 글로벌 설정 묶음입니다. [sangrokjung/claude-forge](https:/
 |------|------|
 | `rules/` | 항상 적용되는 규칙 9개 — 결론 먼저, 비유로 설명, 검증 후 완료 보고, 날짜 계산, 커밋 규칙, 보안, 테스트, 코딩 스타일, 작업 환경 |
 | `settings.json` | 권한, 훅 연결, 플러그인 활성화, 기본 모델·테마·상태줄 |
-| `hooks/` | 출력의 비밀값 가리기, 위험한 Bash 명령 차단, MCP 도구 호출 기록·속도 제한, 코드 수정 후 품질 알림 |
+| `hooks/` | 출력의 비밀값 가리기, 위험한 Bash 명령 차단, MCP 도구 호출 기록·속도 제한, 코드 수정 후 품질 알림, agy PR 리뷰 파이프라인(프로젝트별로 켬, README 참고) |
 | `cc-chips-custom/` | 상태줄 |
 | 플러그인 | superpowers, andrej-karpathy-skills (설치 중에 받음) |
 | 단독 스킬 | code-review-skill (설치 중에 받음) |
