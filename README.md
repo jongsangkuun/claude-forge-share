@@ -1,6 +1,6 @@
 # claude-forge-share
 
-어느 컴퓨터에서든 같은 규칙·훅·스킬로 Claude Code 를 쓰기 위한 글로벌 설정 묶음입니다.
+어느 컴퓨터에서든 같은 규칙·훅·스킬로 Claude Code 를 쓰기 위한 글로벌 설정 묶음입니다. 규칙은 Gemini CLI 와 Codex 에도 내보냅니다.
 [sangrokjung/claude-forge](https://github.com/sangrokjung/claude-forge) v2.2.0 에서 실제로 쓰는 부분만 남겼습니다.
 
 ## 빠른 설치
@@ -25,7 +25,7 @@ Claude Code, `git`, `python3`, `jq` 가 먼저 설치돼 있어야 합니다. ma
 | `hooks/` | 도구 호출 전후에 실행되는 스크립트 6개 | `~/.claude/hooks` 로 링크 |
 | `cc-chips-custom/` | 상태줄 | `~/.claude/cc-chips-custom` 으로 링크 |
 | `settings.json` | 권한, 훅 연결, 플러그인 활성화, 기본 모델·테마 | `~/.claude/settings.json` 에 병합 |
-| `install.sh` | 위 항목을 연결하고 스킬·플러그인을 설치 | 직접 실행 |
+| `install.sh` | 위 항목을 연결하고 스킬·플러그인을 설치, 규칙을 다른 도구로 내보냄 | 직접 실행 |
 
 ### 규칙
 
@@ -64,6 +64,17 @@ Claude Code, `git`, `python3`, `jq` 가 먼저 설치돼 있어야 합니다. ma
 
 플러그인은 버전을 고정할 수 없어, 설치된 버전이 기준과 다르면 `install.sh` 가 알려 주기만 합니다.
 
+## Gemini CLI, Codex
+
+`install.sh` 가 `rules/*.md` 를 한 파일로 묶어 각 도구의 전역 지침 파일로 내보냅니다. 도구 폴더가 있을 때만 만듭니다.
+
+| 도구 | 파일 |
+|------|------|
+| Gemini CLI | `~/.gemini/GEMINI.md` |
+| Codex | `~/.codex/AGENTS.md` |
+
+옮겨지는 것은 규칙뿐입니다. 훅, 권한 설정, 스킬·플러그인은 Claude Code 에만 적용됩니다. 자세한 내용은 [SETUP.ko.md](SETUP.ko.md) 에 있습니다.
+
 ## 설치 전에 알아 둘 것
 
 - **권한이 넓습니다.** `settings.json` 이 `Bash(*)`, `Write(*)`, `Edit(*)` 를 전부 허용합니다.
@@ -79,7 +90,7 @@ git pull
 ./install.sh
 ```
 
-`rules/`, `hooks/`, 상태줄은 `git pull` 만으로 반영됩니다. `settings.json`, 스킬 커밋, 플러그인 기준이 바뀌었을 때는 `./install.sh` 를 다시 실행해야 합니다.
+`rules/`, `hooks/`, 상태줄은 `git pull` 만으로 Claude Code 에 반영됩니다. `settings.json`, 스킬 커밋, 플러그인 기준이 바뀌었을 때와 Gemini CLI·Codex 에 규칙을 반영할 때는 `./install.sh` 를 다시 실행해야 합니다.
 
 ## 라이선스
 

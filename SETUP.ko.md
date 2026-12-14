@@ -10,6 +10,7 @@ Claude Code 글로벌 설정 묶음입니다. [sangrokjung/claude-forge](https:/
 | `cc-chips-custom/` | 상태줄 |
 | 플러그인 | superpowers, andrej-karpathy-skills (설치 중에 받음) |
 | 단독 스킬 | code-review-skill (설치 중에 받음) |
+| 다른 도구 | Gemini CLI, Codex 용 전역 지침 파일 (`rules/` 를 묶어 내보냄) |
 
 ## 준비물
 
@@ -32,8 +33,9 @@ cd ~/claude-forge-share
 
 1. `~/.claude` 의 `rules`, `hooks`, `cc-chips-custom` 을 이 저장소로 가는 링크로 바꿉니다. 이미 있던 것은 지우지 않고 `~/.claude/backups/claude-forge-share-<날짜>/` 로 옮깁니다.
 2. 이 저장소의 `settings.json` 을 `~/.claude/settings.json` 에 합칩니다. 같은 키는 저장소 값으로 덮어쓰고, 그 컴퓨터에만 있는 키와 훅(터미널·에이전트 관리 앱이 써넣은 것)은 남깁니다. `~/.claude/hooks/` 를 가리키는 훅은 저장소 것으로 보고 저장소 내용으로 바꿉니다.
-3. 대화 기록, 프로젝트 메모리, 직접 만든 스킬·명령 등 `~/.claude` 의 나머지는 건드리지 않습니다.
-4. 스킬 1개와 플러그인 2개를 설치할지 묻습니다.
+3. `~/.gemini`, `~/.codex` 폴더가 있으면 `rules/` 를 묶어 `GEMINI.md`, `AGENTS.md` 로 내보냅니다.
+4. 대화 기록, 프로젝트 메모리, 직접 만든 스킬·명령 등 `~/.claude` 의 나머지는 건드리지 않습니다.
+5. 스킬 1개와 플러그인 2개를 설치할지 묻습니다.
 
 링크와 설정만 맞추려면 `./install.sh --links-only` 를 씁니다. 다시 실행해도 됩니다.
 
@@ -48,6 +50,22 @@ cd ~/claude-forge-share
 
 - 플러그인 설치 명령에는 버전 지정이 없습니다. 설치된 버전이 기준과 다르면 `install.sh` 가 알려 주기만 합니다. 기준을 올리려면 `install.sh` 의 `PLUGINS` 를 고칩니다.
 - `code-review-skill` 을 올리려면 `install.sh` 의 `SKILL_COMMIT` 을 바꾸고 다시 실행합니다.
+
+## Gemini CLI, Codex 에서 쓸 때
+
+두 도구는 `rules/` 폴더가 아니라 전역 지침 파일 하나를 읽습니다. `install.sh` 가 `rules/*.md` 를 한 파일로 묶어 내보냅니다.
+
+| 도구 | 만들어지는 파일 | 조건 |
+|------|-----------------|------|
+| Gemini CLI | `~/.gemini/GEMINI.md` | `~/.gemini` 폴더가 있을 때 |
+| Codex | `~/.codex/AGENTS.md` (`CODEX_HOME` 이 있으면 그 폴더) | 폴더가 있을 때 |
+
+- 묶은 파일은 복사본입니다. `rules/` 를 고치거나 `git pull` 한 뒤에는 `./install.sh` 를 다시 실행해야 반영됩니다.
+- 이미 있던 지침 파일은 `~/.claude/backups/claude-forge-share-<날짜>/` 로 옮깁니다. 이 스크립트가 만든 파일은 백업 없이 새로 씁니다.
+- 도구를 나중에 설치했다면 한 번 실행해 폴더가 생긴 뒤 `./install.sh` 를 다시 실행합니다.
+- 옮겨지는 것은 규칙뿐입니다. `hooks/`, `settings.json` 의 권한, 스킬·플러그인은 Claude Code 에만 적용됩니다.
+- 규칙에는 Claude Code 전용 표현(`WebFetch` 금지, `superpowers:*` 스킬 이름)이 그대로 들어 있습니다. `testing.md` 는 Claude Code 에서는 테스트 파일을 다룰 때만 적용되지만, 묶은 파일에서는 항상 적용됩니다.
+- Antigravity 도 `~/.gemini/GEMINI.md` 를 씁니다. 같이 쓰면 서로 덮어쓸 수 있습니다.
 
 ## 플러그인을 직접 설치할 때
 
@@ -68,13 +86,14 @@ Claude Code 안에서 실행합니다.
 - **`WebFetch` 를 막아 두었습니다.** 웹은 `WebSearch` 로만 봅니다. 페이지 본문을 직접 읽게 하려면 `settings.json` 의 `permissions.deny` 에서 `WebFetch` 를 빼고 `rules/interaction.md` 의 Web Fetching 절을 지웁니다.
 - **모델·테마는 취향입니다.** `model`(`fable`), `theme`, `tui` 를 `/config` 로 바꾸면 그 컴퓨터의 `~/.claude/settings.json` 만 바뀌고, 다음 `./install.sh` 때 저장소 값으로 돌아갑니다. 모든 컴퓨터에 적용하려면 이 저장소의 `settings.json` 을 고치고 `./install.sh` 를 다시 실행합니다.
 - **커밋 규칙은 한국어 기준입니다.** `rules/git-workflow-v2.md` 에 있습니다. 저장소의 `CLAUDE.md` 에 다른 규칙이 있으면 그쪽이 우선합니다.
-- **갱신:** `git pull` 로 받습니다. `rules`, `hooks`, 상태줄은 바로 반영되고, `settings.json`·스킬·플러그인 기준이 바뀌었으면 `./install.sh` 를 다시 실행합니다.
+- **갱신:** `git pull` 로 받습니다. `rules`, `hooks`, 상태줄은 Claude Code 에 바로 반영됩니다. `settings.json`·스킬·플러그인 기준이 바뀌었거나 Gemini CLI·Codex 에도 규칙을 반영하려면 `./install.sh` 를 다시 실행합니다.
 
 ## 되돌리기
 
 ```bash
 cd ~/.claude && rm rules hooks cc-chips-custom
 rm -rf skills/code-review-skill
+rm -f ~/.gemini/GEMINI.md ~/.codex/AGENTS.md   # 내보낸 지침 파일
 # 백업이 있었다면 (settings.json 은 백업본으로 덮어씁니다)
 mv -f backups/claude-forge-share-<날짜>/* .
 ```
