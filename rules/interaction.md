@@ -61,38 +61,10 @@ If unsure, **say so** instead of guessing.
 - Instead: "I'm not sure — let me verify" + provide verification method
 - If verifiable via docs/source code, verify before answering
 
-## context7 MCP Usage
-
-Before writing code that uses a library/framework, **always query context7 MCP** for up-to-date documentation.
-
-### When to Use
-
-- Checking library API usage
-- Framework patterns and best practices
-- Version-specific breaking changes
-- Introducing a new package
-
-### Steps
-
-1. `mcp__context7__resolve-library-id` to find library ID
-2. `mcp__context7__query-docs` to query relevant docs
-3. Write code based on query results
-
-### Exceptions
-
-- Already queried in the same session
-- Basic language syntax (JavaScript, Python fundamentals)
-- Project-internal code (not a context7 target)
-
 ## Web Fetching (CRITICAL)
 
 **NEVER use the built-in WebFetch tool.** Site response delays can freeze the entire session.
 
-Use MCP-based alternatives instead:
-
-| Priority | Tool | Use Case |
-|----------|------|----------|
-| 1st | `mcp__jina-reader__*` | Token-efficient, clean markdown output |
-| 2nd | `mcp__fetch__fetch` | Fallback if Jina fails, free |
+Use `WebSearch` instead.
 
 No exceptions — WebFetch is denied in all scenarios.
