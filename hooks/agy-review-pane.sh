@@ -11,8 +11,8 @@
 set -u
 
 MODE="${1:-hook}"
-HC="${HC_BIN:-$HOME/.local/bin/herdr-core}"
-APP="${HERDR_APP_BIN:-$HOME/.local/bin/herdr-app}"
+HC="${HC_BIN:-$(command -v herdr-core 2>/dev/null || echo "$HOME/.local/bin/herdr-core")}"
+APP="${HERDR_APP_BIN:-$(command -v herdr-app 2>/dev/null || echo "$HOME/.local/bin/herdr-app")}"
 STATE_DIR="${AGY_REVIEW_STATE_DIR:-$HOME/.claude/agy-review}"
 SELF="${HC_TERMINAL_ID:-}"
 
@@ -54,7 +54,7 @@ if [ -f "$STATE_FILE" ]; then
 fi
 
 pane=$("$APP" ls 2>/dev/null \
-    | jq -r --arg t "$SELF" '.spaces[].tabs[].terminals[] | select(.terminal == $t) | .pane' 2>/dev/null \
+    | jq -r --arg t "$SELF" '.spaces[]?.tabs[]?.terminals[]? | select(.terminal == $t) | .pane' 2>/dev/null \
     | head -1)
 # 창에 보이지 않는 터미널(백그라운드 실행)이면 pane 을 만들지 않는다
 [ -n "$pane" ] || exit 0
