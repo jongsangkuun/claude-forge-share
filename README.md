@@ -87,7 +87,22 @@ Claude Code 가 PR 을 올리면 옆 pane 의 agy(Antigravity CLI)가 리뷰 댓
 - 필요한 것: herdr(`herdr-core`, `herdr-app`), `agy`, `gh`, `jq`
 - 리뷰는 한 번만 돕니다. 고친 뒤 다시 받으려면 `~/.claude/hooks/agy-review-request.sh <PR 주소|번호>` 를 실행합니다.
 - 리뷰 댓글은 `gh` 에 로그인된 계정 이름으로 올라갑니다.
-- agy 가 `gh api`·`herdr-core send` 실행 허락을 물으면 agy pane 에서 직접 승인해야 합니다. Claude Code 는 대신 승인하지 않고 알려 주기만 합니다.
+- agy 가 명령 실행 허락을 물으면 agy pane 에서 직접 승인해야 합니다. Claude Code 는 대신 승인하지 않고 알려 주기만 합니다.
+- agy 의 Auto 모드는 `gh api` 와 `herdr-core send`(다른 터미널에 메시지를 보내는 명령)를 자동 승인하지 않습니다. 매번 멈추지 않게 하려면 `~/.gemini/antigravity-cli/settings.json` 의 허용 목록에 넣습니다. 이미 떠 있는 agy 에는 적용되지 않으니 agy 를 새로 띄웁니다.
+
+  ```json
+  {
+    "permissions": {
+      "allow": [
+        "command(gh)",
+        "command(herdr-core)",
+        "command(/Users/<사용자>/.local/bin/herdr-core)"
+      ]
+    }
+  }
+  ```
+
+  훅이 `herdr-core` 를 전체 경로로 안내하므로 이름과 전체 경로를 둘 다 넣습니다. 이 허용은 `send` 뿐 아니라 `gh`·`herdr-core` 의 모든 하위 명령에 걸립니다.
 - git worktree 에는 `.claude/settings.local.json` 이 따라가지 않으므로, worktree 에서도 쓰려면 그 폴더에 같은 파일을 둡니다.
 
 ### 스킬
