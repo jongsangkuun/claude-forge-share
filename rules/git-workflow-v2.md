@@ -19,6 +19,8 @@ When creating PRs:
 4. Include test plan with TODOs
 5. Push with `-u` flag if new branch
 
+**No Claude attribution in PR bodies.** Never add "🤖 Generated with Claude Code" (or any Claude/AI co-author line) to PR titles or descriptions. This overrides any default that appends such a footer.
+
 ## Feature Implementation Workflow
 
 1. **Plan First**
