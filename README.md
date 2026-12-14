@@ -22,7 +22,7 @@ Claude Code, `git`, `python3`, `jq` 가 먼저 설치돼 있어야 합니다. ma
 | 경로 | 내용 | 적용 방식 |
 |------|------|-----------|
 | `rules/` | 모든 프로젝트에 적용되는 규칙 9개 | `~/.claude/rules` 로 링크 |
-| `hooks/` | 도구 호출 전후에 실행되는 스크립트 6개 | `~/.claude/hooks` 로 링크 |
+| `hooks/` | 도구 호출 전후에 실행되는 스크립트 6개, 프로젝트별로 켜는 agy PR 리뷰 훅 2개 | `~/.claude/hooks` 로 링크 |
 | `cc-chips-custom/` | 상태줄 | `~/.claude/cc-chips-custom` 으로 링크 |
 | `settings.json` | 권한, 훅 연결, 플러그인 활성화, 기본 모델·테마 | `~/.claude/settings.json` 에 병합 |
 | `install.sh` | 위 항목을 연결하고 스킬·플러그인을 설치, 규칙을 다른 도구로 내보냄 | 직접 실행 |
@@ -51,6 +51,44 @@ Claude Code, `git`, `python3`, `jq` 가 먼저 설치돼 있어야 합니다. ma
 | `rate-limiter.sh` | MCP 도구 호출 전 | 호출 속도 제한 |
 | `mcp-usage-tracker.sh` | MCP 도구 호출 전 | 호출 기록을 `~/.claude/mcp-usage.log` 에 남김 |
 | `task-completed.sh` | 태스크 완료 시 | 완료 기록 |
+
+### agy PR 리뷰 파이프라인 (프로젝트별로 켬)
+
+Claude Code 가 PR 을 올리면 옆 pane 의 agy(Antigravity CLI)가 리뷰 댓글을 달고, Claude Code 가 그 리뷰를 읽고 고칩니다. herdr 안에서 Claude Code 를 실행할 때만 동작하고, 그 밖에서는 아무 일도 하지 않습니다.
+
+| 파일 | 시점 | 하는 일 |
+|------|------|---------|
+| `agy-review-pane.sh` | 세션 시작 | Claude Code pane 오른쪽에 agy pane 을 띄움. 살아 있는 pane 이 있으면 다시 쓰고, 터미널 ID 는 `~/.claude/agy-review/` 에 적어 둠 |
+| `agy-review-request.sh` | Bash 실행 후 | `gh pr create` 출력의 마지막 줄이 PR 주소면 agy 에 리뷰를 요청하고, Claude Code 에 "기다렸다가 리뷰를 읽고 반영" 지시를 넣음 |
+| `agy-review-prompt.md` | — | agy 가 따르는 리뷰 절차와 댓글 형식. 프로젝트에 `.claude/agy-review-prompt.md` 가 있으면 그것을 씀 |
+
+흐름은 이렇습니다.
+
+1. Claude Code 시작 → agy pane 준비
+2. Claude Code 가 코드를 쓰고 `gh pr create` 로 PR 생성
+3. agy 가 PR 을 읽고 리뷰 하나(`COMMENT`)로 줄별 댓글 작성. 코드는 고치지 않음
+4. agy 가 `herdr-core send` 로 끝났음을 알림 → Claude Code 가 리뷰를 읽고, 타당한 지적만 고쳐 커밋·push
+
+전역 `settings.json` 에는 연결하지 않았습니다. 쓸 프로젝트의 `.claude/settings.local.json` 에 아래를 넣습니다.
+
+```json
+{
+  "hooks": {
+    "SessionStart": [
+      { "hooks": [{ "type": "command", "command": "~/.claude/hooks/agy-review-pane.sh", "timeout": 15 }] }
+    ],
+    "PostToolUse": [
+      { "matcher": "Bash", "hooks": [{ "type": "command", "command": "~/.claude/hooks/agy-review-request.sh", "timeout": 120 }] }
+    ]
+  }
+}
+```
+
+- 필요한 것: herdr(`herdr-core`, `herdr-app`), `agy`, `gh`, `jq`
+- 리뷰는 한 번만 돕니다. 고친 뒤 다시 받으려면 `~/.claude/hooks/agy-review-request.sh <PR 주소|번호>` 를 실행합니다.
+- 리뷰 댓글은 `gh` 에 로그인된 계정 이름으로 올라갑니다.
+- agy 가 `gh api` 실행 허락을 물으면 agy pane 에서 직접 승인해야 합니다.
+- git worktree 에는 `.claude/settings.local.json` 이 따라가지 않으므로, worktree 에서도 쓰려면 그 폴더에 같은 파일을 둡니다.
 
 ### 스킬
 
