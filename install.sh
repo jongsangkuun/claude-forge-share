@@ -1,16 +1,30 @@
 #!/bin/bash
 # Claude Code 글로벌 설정 설치.
-# ~/.claude 의 rules, hooks, cc-chips-custom, settings.json 을 이 저장소로 가는 링크로 바꾼다.
+# ~/.claude 의 rules, hooks, cc-chips-custom 을 이 저장소로 가는 링크로 바꾸고,
+# settings.json 은 이 저장소 내용을 ~/.claude/settings.json 에 합친다.
 # 그 밖의 ~/.claude 내용(대화 기록, 프로젝트 메모리, 직접 만든 스킬·명령)은 건드리지 않는다.
 #
 # 사용법: ./install.sh [--links-only]
-#   --links-only  링크만 만들고 플러그인 설치는 묻지 않는다.
+#   --links-only  링크와 설정만 맞추고 스킬·플러그인은 받지 않는다.
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "$0")" && pwd)"
 CLAUDE_DIR="$HOME/.claude"
-ITEMS=(rules hooks cc-chips-custom settings.json)
+BACKUP_DIR="$CLAUDE_DIR/backups/claude-forge-share-$(date +%Y%m%d_%H%M%S)"
+LINK_ITEMS=(rules hooks cc-chips-custom)
 LINKS_ONLY=false
+
+# 단독 스킬: 마켓플레이스에 없어 정해 둔 커밋을 그대로 받는다.
+SKILL_NAME="code-review-skill"
+SKILL_REPO="https://github.com/awesome-skills/code-review-skill.git"
+SKILL_COMMIT="4850184dfd7765ea7b3c5c4e9b6cf8e0815ee7cb"
+
+# 플러그인: "이름@마켓플레이스 마켓플레이스저장소 기대버전"
+# 설치 명령에 버전 지정이 없어 고정은 못 하고, 다르면 알려 주기만 한다.
+PLUGINS=(
+    "superpowers@superpowers-marketplace obra/superpowers-marketplace 6.0.3"
+    "andrej-karpathy-skills@karpathy-skills forrestchang/andrej-karpathy-skills 1.0.0"
+)
 
 for arg in "$@"; do
     case "$arg" in
@@ -26,18 +40,25 @@ check_deps() {
     done
     if [ ${#missing[@]} -gt 0 ]; then
         echo "먼저 설치해야 합니다: ${missing[*]}" >&2
-        echo "  hooks 는 python3, 상태줄은 jq 를 씁니다." >&2
+        echo "  hooks 는 python3, 상태줄과 설정 병합은 jq 를 씁니다." >&2
         exit 1
     fi
 }
 
-# 이미 있는 항목은 지우지 않고 ~/.claude/backups 로 옮긴 뒤 링크를 건다.
+# 이미 있는 항목은 지우지 않고 ~/.claude/backups 로 옮긴다.
+backup_item() {
+    local item="$1" dst="$CLAUDE_DIR/$1"
+    if [ -e "$dst" ] || [ -L "$dst" ]; then
+        mkdir -p "$BACKUP_DIR"
+        mv "$dst" "$BACKUP_DIR/$item"
+        echo "  백업: $item → $BACKUP_DIR/$item"
+    fi
+}
+
 link_items() {
-    local backup_dir
-    backup_dir="$CLAUDE_DIR/backups/claude-forge-share-$(date +%Y%m%d_%H%M%S)"
     mkdir -p "$CLAUDE_DIR"
 
-    for item in "${ITEMS[@]}"; do
+    for item in "${LINK_ITEMS[@]}"; do
         local src="$REPO_DIR/$item" dst="$CLAUDE_DIR/$item"
         if [ ! -e "$src" ]; then
             echo "저장소에 $item 이 없습니다: $src" >&2
@@ -47,29 +68,73 @@ link_items() {
             echo "  그대로 둠: $item"
             continue
         fi
-        if [ -e "$dst" ] || [ -L "$dst" ]; then
-            mkdir -p "$backup_dir"
-            mv "$dst" "$backup_dir/$item"
-            echo "  백업: $item → $backup_dir/$item"
-        fi
+        backup_item "$item"
         ln -s "$src" "$dst"
         echo "  연결: $item"
     done
 }
 
-# 링크가 살아 있고, settings.json 이 가리키는 훅 스크립트가 모두 실행 가능한지 본다.
+# 저장소 설정을 기준으로 하되, 이 컴퓨터에만 있는 키와 훅은 남긴 결과를 출력한다.
+# ~/.claude/hooks/ 를 가리키는 훅 묶음은 저장소 것으로 보고 저장소 내용으로 바꾼다.
+merged_settings() {
+    jq -n --slurpfile live "$1" --slurpfile repo "$REPO_DIR/settings.json" '
+        def repo_owned: all(.hooks[]?; (.command // "") | startswith("~/.claude/hooks/"));
+        ($live[0] // {}) as $l | $repo[0] as $r
+        | (($l.hooks // {}) | map_values(map(select(repo_owned | not)))) as $local
+        | ($l * $r)
+        | .hooks = (
+            reduce ((($r.hooks // {}) | keys) + ($local | keys) | unique | .[]) as $e ({};
+                .[$e] = (($r.hooks[$e] // []) + ($local[$e] // [])))
+            | with_entries(select(.value | length > 0)))
+    '
+}
+
+same_json() {
+    [ "$(jq -S . "$1")" = "$(jq -S . "$2")" ]
+}
+
+# 다른 도구(터미널, 에이전트 관리 앱)가 settings.json 을 다시 쓰면 링크가 끊어지므로
+# 링크 대신 합친 결과를 일반 파일로 둔다.
+merge_settings() {
+    local dst="$CLAUDE_DIR/settings.json" live=/dev/null tmp
+    [ -f "$dst" ] && live="$dst"
+
+    tmp="$(mktemp "$CLAUDE_DIR/settings.json.XXXXXX")"
+    if ! merged_settings "$live" > "$tmp"; then
+        rm -f "$tmp"
+        echo "  실패: settings.json 을 합치지 못했습니다 (JSON 형식을 확인하세요)" >&2
+        exit 1
+    fi
+    if [ -f "$dst" ] && [ ! -L "$dst" ] && same_json "$dst" "$tmp"; then
+        rm -f "$tmp"
+        echo "  그대로 둠: settings.json"
+        return 0
+    fi
+    backup_item settings.json
+    mv "$tmp" "$dst"
+    chmod 644 "$dst"
+    echo "  병합: settings.json"
+}
+
+# 링크가 살아 있고, 저장소 설정이 빠짐없이 반영됐고, 저장소 훅 스크립트가 모두 실행 가능한지 본다.
 verify() {
-    local errors=0
-    for item in "${ITEMS[@]}"; do
+    local errors=0 expected
+    for item in "${LINK_ITEMS[@]}"; do
         if [ ! -e "$CLAUDE_DIR/$item" ]; then
             echo "  실패: $item 링크가 깨졌습니다" >&2
             errors=$((errors + 1))
         fi
     done
 
+    if ! expected="$(merged_settings "$CLAUDE_DIR/settings.json" | jq -S .)" \
+        || [ "$expected" != "$(jq -S . "$CLAUDE_DIR/settings.json")" ]; then
+        echo "  실패: settings.json 에 저장소 설정이 반영되지 않았습니다" >&2
+        errors=$((errors + 1))
+    fi
+
     local commands
-    if ! commands=$(jq -r '[.hooks[][].hooks[].command, .statusLine.command] | unique | .[]' "$CLAUDE_DIR/settings.json"); then
-        echo "  실패: settings.json 을 읽지 못했습니다" >&2
+    if ! commands=$(jq -r '[.hooks[][].hooks[].command, .statusLine.command] | unique | .[]' "$REPO_DIR/settings.json"); then
+        echo "  실패: 저장소의 settings.json 을 읽지 못했습니다" >&2
         return 1
     fi
     while IFS= read -r cmd; do
@@ -89,22 +154,73 @@ ask() {
     [[ "$reply" =~ ^[Yy]$ ]]
 }
 
-install_plugins() {
-    echo ""
-    if ! ask "플러그인(superpowers, andrej-karpathy-skills)을 설치할까요?"; then
-        echo "  건너뜀. 나중에 SETUP.ko.md 의 /plugin 명령으로 설치할 수 있습니다."
+# 정해 둔 커밋만 받아 ~/.claude/skills 에 둔다. 다시 실행하면 그 커밋으로 맞춘다.
+install_skill() {
+    local dst="$CLAUDE_DIR/skills/$SKILL_NAME"
+    if [ -e "$dst" ] && [ ! -d "$dst/.git" ]; then
+        echo "  건너뜀: $dst 가 이미 있고 git 저장소가 아닙니다" >&2
         return 0
     fi
-    claude plugin marketplace add obra/superpowers-marketplace || echo "  실패: superpowers 마켓플레이스 등록" >&2
-    claude plugin install superpowers@superpowers-marketplace || echo "  실패: superpowers 설치" >&2
-    claude plugin marketplace add forrestchang/andrej-karpathy-skills || echo "  실패: karpathy 마켓플레이스 등록" >&2
-    claude plugin install andrej-karpathy-skills@karpathy-skills || echo "  실패: andrej-karpathy-skills 설치" >&2
+    if [ -d "$dst/.git" ] && [ "$(git -C "$dst" rev-parse HEAD 2>/dev/null)" = "$SKILL_COMMIT" ]; then
+        echo "  그대로 둠: $SKILL_NAME (${SKILL_COMMIT:0:7})"
+        return 0
+    fi
+    if [ ! -d "$dst/.git" ]; then
+        mkdir -p "$dst"
+        git -C "$dst" init -q
+        git -C "$dst" remote add origin "$SKILL_REPO"
+    fi
+    if git -C "$dst" fetch -q --depth 1 origin "$SKILL_COMMIT" \
+        && git -C "$dst" -c advice.detachedHead=false checkout -q FETCH_HEAD; then
+        echo "  설치: $SKILL_NAME (${SKILL_COMMIT:0:7})"
+    else
+        echo "  실패: $SKILL_NAME 을 받지 못했습니다" >&2
+    fi
+}
+
+installed_plugin_version() {
+    claude plugin list --json 2>/dev/null | jq -r --arg id "$1" '.[] | select(.id == $id) | .version' 2>/dev/null || true
+}
+
+install_plugins() {
+    local entry id marketplace expected version
+    for entry in "${PLUGINS[@]}"; do
+        read -r id marketplace expected <<< "$entry"
+        version="$(installed_plugin_version "$id")"
+        if [ -z "$version" ]; then
+            claude plugin marketplace add "$marketplace" || echo "  실패: $marketplace 마켓플레이스 등록" >&2
+            claude plugin install "$id" || echo "  실패: $id 설치" >&2
+            version="$(installed_plugin_version "$id")"
+        fi
+        if [ "$version" = "$expected" ]; then
+            echo "  확인: $id $version"
+        elif [ -n "$version" ]; then
+            echo "  주의: $id 버전이 $version 입니다 (이 저장소 기준은 $expected)" >&2
+        else
+            echo "  주의: $id 설치 여부를 확인하지 못했습니다" >&2
+        fi
+    done
+}
+
+install_extras() {
+    echo ""
+    if ! ask "스킬($SKILL_NAME)과 플러그인(superpowers, andrej-karpathy-skills)을 설치할까요?"; then
+        echo "  건너뜀. 나중에 ./install.sh 를 다시 실행하거나 SETUP.ko.md 를 따라 설치할 수 있습니다."
+        return 0
+    fi
+    install_skill
+    if ! command -v claude >/dev/null; then
+        echo "  claude 명령이 없어 플러그인 설치를 건너뜁니다. Claude Code 설치 후 다시 실행해 주세요."
+        return 0
+    fi
+    install_plugins
 }
 
 main() {
     check_deps
     echo "설정을 연결합니다: $REPO_DIR → $CLAUDE_DIR"
     link_items
+    merge_settings
 
     if ! verify; then
         echo "설치를 끝내지 못했습니다." >&2
@@ -115,12 +231,7 @@ main() {
     if [ "$LINKS_ONLY" = true ]; then
         return 0
     fi
-    if ! command -v claude >/dev/null; then
-        echo ""
-        echo "claude 명령이 없어 플러그인 설치를 건너뜁니다. Claude Code 설치 후 SETUP.ko.md 를 따라 주세요."
-        return 0
-    fi
-    install_plugins
+    install_extras
     echo ""
     echo "끝났습니다. 새 터미널에서 claude 를 실행하세요."
 }
