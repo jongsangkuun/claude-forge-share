@@ -1,0 +1,86 @@
+# claude-forge-share
+
+어느 컴퓨터에서든 같은 규칙·훅·스킬로 Claude Code 를 쓰기 위한 글로벌 설정 묶음입니다.
+[sangrokjung/claude-forge](https://github.com/sangrokjung/claude-forge) v2.2.0 에서 실제로 쓰는 부분만 남겼습니다.
+
+## 빠른 설치
+
+```bash
+git clone https://github.com/jongsangkuun/claude-forge-share.git ~/claude-forge-share
+cd ~/claude-forge-share
+./install.sh
+```
+
+Claude Code, `git`, `python3`, `jq` 가 먼저 설치돼 있어야 합니다. macOS 와 Linux 에서 동작하고, Windows 는 WSL 에서 설치합니다.
+
+클론만으로는 적용되지 않습니다. `./install.sh` 를 실행해야 `~/.claude` 에 연결됩니다. 설치 후에도 이 폴더를 지우면 안 됩니다.
+
+자세한 설치 과정, 주의할 점, 되돌리는 방법은 [SETUP.ko.md](SETUP.ko.md) 에 있습니다.
+
+## 들어 있는 것
+
+| 경로 | 내용 | 적용 방식 |
+|------|------|-----------|
+| `rules/` | 모든 프로젝트에 적용되는 규칙 9개 | `~/.claude/rules` 로 링크 |
+| `hooks/` | 도구 호출 전후에 실행되는 스크립트 6개 | `~/.claude/hooks` 로 링크 |
+| `cc-chips-custom/` | 상태줄 | `~/.claude/cc-chips-custom` 으로 링크 |
+| `settings.json` | 권한, 훅 연결, 플러그인 활성화, 기본 모델·테마 | `~/.claude/settings.json` 에 병합 |
+| `install.sh` | 위 항목을 연결하고 스킬·플러그인을 설치 | 직접 실행 |
+
+### 규칙
+
+| 파일 | 내용 |
+|------|------|
+| `golden-principles.md` | 핵심 원칙 12개 — 불변성, 테스트 먼저, 설계 없이 코딩 금지, 요청한 부분만 수정 등 |
+| `interaction.md` | 가정을 먼저 밝히기, 결론 먼저, 비유로 설명, `WebFetch` 금지 |
+| `verification.md` | 실행 결과 없이 완료를 말하지 않기 |
+| `coding-style.md` | 불변성, 작은 파일·함수, 오류 처리, 입력 검증 |
+| `git-workflow-v2.md` | 한국어 커밋 메시지 규칙, PR 작성 절차 |
+| `security.md` | 커밋 전 보안 점검, 비밀값 관리 |
+| `date-calculation.md` | 날짜 계산은 암산하지 않고 `date`·`python3` 로 |
+| `testing.md` | 테스트 작성 기준 (테스트 파일을 다룰 때만 적용) |
+| `environment.md` | 작업 디렉토리, 기술 스택, IDE |
+
+### 훅
+
+| 파일 | 시점 | 하는 일 |
+|------|------|---------|
+| `output-secret-filter.sh` | 도구 실행 후 | 출력에 섞인 비밀값을 가림 |
+| `code-quality-reminder.sh` | 파일 수정 후 | 품질 점검 알림 |
+| `remote-command-guard.sh` | Bash 실행 전 | 원격 세션에서 위험한 명령 차단 |
+| `rate-limiter.sh` | MCP 도구 호출 전 | 호출 속도 제한 |
+| `mcp-usage-tracker.sh` | MCP 도구 호출 전 | 호출 기록을 `~/.claude/mcp-usage.log` 에 남김 |
+| `task-completed.sh` | 태스크 완료 시 | 완료 기록 |
+
+### 스킬
+
+스킬 본문은 이 저장소에 없고, `install.sh` 가 정해 둔 출처에서 받습니다.
+
+| 스킬 | 출처 | 기준 |
+|------|------|------|
+| `superpowers:*` 14개 | [obra/superpowers-marketplace](https://github.com/obra/superpowers-marketplace) 플러그인 | 6.0.3 |
+| `andrej-karpathy-skills:karpathy-guidelines` | [forrestchang/andrej-karpathy-skills](https://github.com/forrestchang/andrej-karpathy-skills) 플러그인 | 1.0.0 |
+| `code-review-skill` | [awesome-skills/code-review-skill](https://github.com/awesome-skills/code-review-skill) | 커밋 `4850184` |
+
+플러그인은 버전을 고정할 수 없어, 설치된 버전이 기준과 다르면 `install.sh` 가 알려 주기만 합니다.
+
+## 설치 전에 알아 둘 것
+
+- **권한이 넓습니다.** `settings.json` 이 `Bash(*)`, `Write(*)`, `Edit(*)` 를 전부 허용합니다.
+- **기존 설정값이 바뀝니다.** `model`, `theme`, `tui` 등 같은 키는 이 저장소 값으로 덮어씁니다. 기존 파일은 `~/.claude/backups/` 에 남습니다.
+- **그 컴퓨터에만 있는 훅과 키는 남습니다.** 터미널이나 에이전트 관리 앱이 `settings.json` 에 써넣은 내용은 지우지 않습니다.
+- **`rules/environment.md` 는 개인 환경 기준입니다.** 작업 디렉토리(`~/Code`), 기술 스택, IDE 가 다르면 고쳐서 씁니다.
+
+## 갱신
+
+```bash
+cd ~/claude-forge-share
+git pull
+./install.sh
+```
+
+`rules/`, `hooks/`, 상태줄은 `git pull` 만으로 반영됩니다. `settings.json`, 스킬 커밋, 플러그인 기준이 바뀌었을 때는 `./install.sh` 를 다시 실행해야 합니다.
+
+## 라이선스
+
+[MIT](LICENSE)
