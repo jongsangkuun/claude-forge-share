@@ -2,6 +2,7 @@
 # Claude Code 글로벌 설정 설치.
 # ~/.claude 의 rules, hooks, cc-chips-custom 을 이 저장소로 가는 링크로 바꾸고,
 # settings.json 은 이 저장소 내용을 ~/.claude/settings.json 에 합친다.
+# Gemini CLI, Codex 폴더가 있으면 rules 를 한 파일로 묶어 각 도구의 전역 지침 파일로 내보낸다.
 # 그 밖의 ~/.claude 내용(대화 기록, 프로젝트 메모리, 직접 만든 스킬·명령)은 건드리지 않는다.
 #
 # 사용법: ./install.sh [--links-only]
@@ -13,6 +14,7 @@ CLAUDE_DIR="$HOME/.claude"
 BACKUP_DIR="$CLAUDE_DIR/backups/claude-forge-share-$(date +%Y%m%d_%H%M%S)"
 LINK_ITEMS=(rules hooks cc-chips-custom)
 LINKS_ONLY=false
+BUNDLE_MARKER="<!-- claude-forge-share 가 rules/ 를 묶어 만든 파일 -->"
 
 # 단독 스킬: 마켓플레이스에 없어 정해 둔 커밋을 그대로 받는다.
 SKILL_NAME="code-review-skill"
@@ -46,12 +48,12 @@ check_deps() {
 }
 
 # 이미 있는 항목은 지우지 않고 ~/.claude/backups 로 옮긴다.
-backup_item() {
-    local item="$1" dst="$CLAUDE_DIR/$1"
+backup_path() {
+    local dst="$1" name="$2"
     if [ -e "$dst" ] || [ -L "$dst" ]; then
         mkdir -p "$BACKUP_DIR"
-        mv "$dst" "$BACKUP_DIR/$item"
-        echo "  백업: $item → $BACKUP_DIR/$item"
+        mv "$dst" "$BACKUP_DIR/$name"
+        echo "  백업: $name → $BACKUP_DIR/$name"
     fi
 }
 
@@ -68,7 +70,7 @@ link_items() {
             echo "  그대로 둠: $item"
             continue
         fi
-        backup_item "$item"
+        backup_path "$dst" "$item"
         ln -s "$src" "$dst"
         echo "  연결: $item"
     done
@@ -110,10 +112,47 @@ merge_settings() {
         echo "  그대로 둠: settings.json"
         return 0
     fi
-    backup_item settings.json
+    backup_path "$dst" settings.json
     mv "$tmp" "$dst"
     chmod 644 "$dst"
     echo "  병합: settings.json"
+}
+
+# rules/*.md 를 한 파일로 묶어 출력한다. 맨 앞 YAML 머리말은 Claude Code 전용이라 뺀다.
+rules_bundle() {
+    local f
+    echo "$BUNDLE_MARKER"
+    echo "<!-- 직접 고치지 마세요. $REPO_DIR/rules 를 고친 뒤 ./install.sh 를 다시 실행합니다. -->"
+    for f in "$REPO_DIR"/rules/*.md; do
+        echo ""
+        awk 'NR == 1 && $0 == "---" { skip = 1; next }
+             skip && $0 == "---" { skip = 0; next }
+             !skip' "$f"
+    done
+}
+
+# Gemini CLI 와 Codex 는 rules 폴더가 아니라 전역 지침 파일 하나를 읽는다.
+# 도구 폴더가 있을 때만 만들고, 이 스크립트가 만들지 않은 기존 파일은 백업한다.
+export_rules() {
+    local dir="$1" file="$2" dst="$1/$2" tool tmp
+    tool="$(basename "$dir")"
+    if [ ! -d "$dir" ]; then
+        echo "  건너뜀: $file ($dir 없음)"
+        return 0
+    fi
+    tmp="$(mktemp "$dir/$file.XXXXXX")"
+    rules_bundle > "$tmp"
+    if [ -f "$dst" ] && [ ! -L "$dst" ] && cmp -s "$dst" "$tmp"; then
+        rm -f "$tmp"
+        echo "  그대로 둠: $file"
+        return 0
+    fi
+    if [ -L "$dst" ] || [ "$(head -n 1 "$dst" 2>/dev/null)" != "$BUNDLE_MARKER" ]; then
+        backup_path "$dst" "${tool#.}-$file"
+    fi
+    mv "$tmp" "$dst"
+    chmod 644 "$dst"
+    echo "  내보냄: $dst"
 }
 
 # 링크가 살아 있고, 저장소 설정이 빠짐없이 반영됐고, 저장소 훅 스크립트가 모두 실행 가능한지 본다.
@@ -221,6 +260,8 @@ main() {
     echo "설정을 연결합니다: $REPO_DIR → $CLAUDE_DIR"
     link_items
     merge_settings
+    export_rules "$HOME/.gemini" GEMINI.md
+    export_rules "${CODEX_HOME:-$HOME/.codex}" AGENTS.md
 
     if ! verify; then
         echo "설치를 끝내지 못했습니다." >&2
