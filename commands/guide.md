@@ -115,13 +115,3 @@ git init으로 초기화할 수 있습니다.
 touch ~/.claude/.forge-onboarded
 ```
 
----
-
-## 5단계: 추가 안내
-
-```
-더 알고 싶다면:
-  docs/FIRST-STEPS.md     - 용어 사전 + 첫 사용자 가이드
-  docs/WORKFLOW-RECIPES.md - 상황별 레시피 5가지
-  setup/GLOSSARY.md        - 전체 용어 사전
-```
