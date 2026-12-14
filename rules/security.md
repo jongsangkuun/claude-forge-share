@@ -30,7 +30,7 @@ if (!apiKey) {
 
 If security issue found:
 1. STOP immediately
-2. Use **security-reviewer** agent
+2. Review the affected code paths and data before changing anything else
 3. Fix CRITICAL issues before continuing
 4. Rotate any exposed secrets
 5. Review entire codebase for similar issues

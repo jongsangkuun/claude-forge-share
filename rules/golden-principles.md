@@ -40,7 +40,7 @@ Complete work within 50% of the context window. Split large tasks into new sessi
 
 ## 9. HARD-GATE: No Coding Without Design
 
-Run `/plan` first if any of these apply: new feature (3+ files), architecture change, API endpoint change, DB schema change. No code until the user approves the plan. Exception: simple fixes (1-2 files, typo/bug patches).
+Write a plan first (`superpowers:writing-plans`) if any of these apply: new feature (3+ files), architecture change, API endpoint change, DB schema change. No code until the user approves the plan. Exception: simple fixes (1-2 files, typo/bug patches).
 
 ## 10. Evidence-Based Completion
 
