@@ -12,7 +12,7 @@
 
 ```bash
 # 1. 클론 — 설치 후에도 이 폴더를 지우면 안 됩니다 (~/.claude 가 이 폴더를 링크로 가리킵니다)
-git clone --recurse-submodules <저장소 주소> ~/claude-forge
+git clone --recurse-submodules https://github.com/jongsangkuun/claude-forge-share.git ~/claude-forge
 cd ~/claude-forge
 
 # 2. 설치
