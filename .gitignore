@@ -31,8 +31,3 @@ venv/
 # Archive
 archive/
 reports/
-
-# Claude 앱이 관리하는 폴더·개인 백업
-skills/synced/
-skills/.trash/
-settings.json.bak

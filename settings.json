@@ -54,16 +54,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "~/.claude/hooks/work-tracker-tool.sh"
-          },
-          {
-            "type": "command",
             "command": "~/.claude/hooks/output-secret-filter.sh",
             "timeout": 5000
-          },
-          {
-            "type": "command",
-            "command": "~/.claude/skills/continuous-learning-v2/hooks/observe.sh"
           }
         ]
       },
@@ -82,15 +74,6 @@
           {
             "type": "command",
             "command": "~/.claude/hooks/code-quality-reminder.sh"
-          }
-        ]
-      },
-      {
-        "matcher": "Edit|Write",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "~/.claude/hooks/security-auto-trigger.sh"
           }
         ]
       }
@@ -121,43 +104,6 @@
         ]
       }
     ],
-    "SessionStart": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "~/.claude/hooks/context-sync-suggest.sh"
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "~/.claude/hooks/forge-update-check.sh",
-            "timeout": 5000
-          }
-        ]
-      }
-    ],
-    "Stop": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "~/.claude/hooks/work-tracker-stop.sh"
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "~/.claude/hooks/session-wrap-suggest.sh"
-          }
-        ]
-      }
-    ],
     "TaskCompleted": [
       {
         "matcher": "",
@@ -166,16 +112,6 @@
             "type": "command",
             "command": "~/.claude/hooks/task-completed.sh",
             "timeout": 10000
-          }
-        ]
-      }
-    ],
-    "UserPromptSubmit": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "~/.claude/hooks/work-tracker-prompt.sh"
           }
         ]
       }
