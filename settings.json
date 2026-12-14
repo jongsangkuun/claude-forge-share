@@ -31,13 +31,7 @@
       "EnterPlanMode(*)",
       "AskUserQuestion(*)",
       "ListMcpResourcesTool(*)",
-      "ReadMcpResourceTool(*)",
-      "mcp__context7__*",
-      "mcp__exa__*",
-      "mcp__memory__*",
-      "mcp__github__*",
-      "mcp__fetch__*",
-      "mcp__jina-reader__*"
+      "ReadMcpResourceTool(*)"
     ],
     "deny": [
       "WebFetch",

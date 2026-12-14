@@ -4,7 +4,7 @@
 # 그 밖의 ~/.claude 내용(대화 기록, 프로젝트 메모리, 직접 만든 스킬·명령)은 건드리지 않는다.
 #
 # 사용법: ./install.sh [--links-only]
-#   --links-only  링크만 만들고 플러그인·MCP 설치는 묻지 않는다.
+#   --links-only  링크만 만들고 플러그인 설치는 묻지 않는다.
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -101,26 +101,6 @@ install_plugins() {
     claude plugin install andrej-karpathy-skills@karpathy-skills || echo "  실패: andrej-karpathy-skills 설치" >&2
 }
 
-# rules/interaction.md 가 WebFetch 대신 쓰라고 하는 서버들.
-install_mcp() {
-    echo ""
-    if ! ask "MCP 서버(context7, jina-reader, fetch)를 등록할까요?"; then
-        echo "  건너뜀. 등록하지 않으면 웹 페이지를 읽을 수단이 WebSearch 뿐입니다."
-        return 0
-    fi
-    if command -v npx >/dev/null; then
-        claude mcp add -s user context7 -- npx -y @upstash/context7-mcp@latest || echo "  실패: context7 (이미 있으면 무시)" >&2
-        claude mcp add -s user jina-reader -- npx -y jina-mcp-tools || echo "  실패: jina-reader (이미 있으면 무시)" >&2
-    else
-        echo "  npx 가 없어 context7, jina-reader 를 건너뜁니다 (node 설치 필요)." >&2
-    fi
-    if command -v uvx >/dev/null; then
-        claude mcp add -s user fetch -- uvx mcp-server-fetch || echo "  실패: fetch (이미 있으면 무시)" >&2
-    else
-        echo "  uvx 가 없어 fetch 를 건너뜁니다 (uv 설치 필요)." >&2
-    fi
-}
-
 main() {
     check_deps
     echo "설정을 연결합니다: $REPO_DIR → $CLAUDE_DIR"
@@ -137,11 +117,10 @@ main() {
     fi
     if ! command -v claude >/dev/null; then
         echo ""
-        echo "claude 명령이 없어 플러그인·MCP 설치를 건너뜁니다. Claude Code 설치 후 SETUP.ko.md 를 따라 주세요."
+        echo "claude 명령이 없어 플러그인 설치를 건너뜁니다. Claude Code 설치 후 SETUP.ko.md 를 따라 주세요."
         return 0
     fi
     install_plugins
-    install_mcp
     echo ""
     echo "끝났습니다. 새 터미널에서 claude 를 실행하세요."
 }
