@@ -13,6 +13,8 @@ cd ~/claude-forge-share
 
 Claude Code, `git`, `python3`, `jq` 가 먼저 설치돼 있어야 합니다. macOS 와 Linux 에서 동작하고, Windows 는 WSL 에서 설치합니다.
 
+커밋 전 키 검사에는 Git 2.54 이상과 `gitleaks` 가 필요합니다. `gitleaks` 는 Homebrew 가 있으면 `install.sh` 가 설치합니다.
+
 클론만으로는 적용되지 않습니다. `./install.sh` 를 실행해야 `~/.claude` 에 연결됩니다. 설치 후에도 이 폴더를 지우면 안 됩니다.
 
 자세한 설치 과정, 주의할 점, 되돌리는 방법은 [SETUP.ko.md](SETUP.ko.md) 에 있습니다.
@@ -21,11 +23,11 @@ Claude Code, `git`, `python3`, `jq` 가 먼저 설치돼 있어야 합니다. ma
 
 | 경로 | 내용 | 적용 방식 |
 |------|------|-----------|
-| `rules/` | 모든 프로젝트에 적용되는 규칙 9개 | `~/.claude/rules` 로 링크 |
-| `hooks/` | 도구 호출 전후에 실행되는 스크립트 6개, 프로젝트별로 켜는 codex PR 리뷰 훅 2개·agy 문서 리뷰 훅 2개 | `~/.claude/hooks` 로 링크 |
+| `rules/` | 모든 프로젝트에 적용되는 규칙 10개 | `~/.claude/rules` 로 링크 |
+| `hooks/` | 도구 호출 전후에 실행되는 스크립트 6개, 커밋 전 키 검사 훅 1개, 프로젝트별로 켜는 codex PR 리뷰 훅 2개·agy 문서 리뷰 훅 2개 | `~/.claude/hooks` 로 링크 |
 | `cc-chips-custom/` | 상태줄 | `~/.claude/cc-chips-custom` 으로 링크 |
 | `settings.json` | 권한, 훅 연결, 플러그인 활성화, 기본 모델·테마 | `~/.claude/settings.json` 에 병합 |
-| `install.sh` | 위 항목을 연결하고 스킬·플러그인을 설치, 규칙을 다른 도구로 내보냄 | 직접 실행 |
+| `install.sh` | 위 항목을 연결하고 스킬·플러그인을 설치, 규칙을 다른 도구로 내보냄, 전역 git 키 검사 훅 등록 | 직접 실행 |
 
 ### 규칙
 
@@ -40,6 +42,7 @@ Claude Code, `git`, `python3`, `jq` 가 먼저 설치돼 있어야 합니다. ma
 | `date-calculation.md` | 날짜 계산은 암산하지 않고 `date`·`python3` 로 |
 | `testing.md` | 테스트 작성 기준 (테스트 파일을 다룰 때만 적용) |
 | `environment.md` | 작업 디렉토리, 기술 스택, IDE |
+| `context7.md` | 라이브러리·도구 질문은 Context7 MCP 로 최신 문서를 확인 |
 
 ### 훅
 
@@ -51,6 +54,17 @@ Claude Code, `git`, `python3`, `jq` 가 먼저 설치돼 있어야 합니다. ma
 | `rate-limiter.sh` | MCP 도구 호출 전 | 호출 속도 제한 |
 | `mcp-usage-tracker.sh` | MCP 도구 호출 전 | 호출 기록을 `~/.claude/mcp-usage.log` 에 남김 |
 | `task-completed.sh` | 태스크 완료 시 | 완료 기록 |
+
+### 커밋 전 키 검사 (모든 저장소)
+
+`install.sh` 가 전역 git 설정에 `git-secret-scan.sh` 를 pre-commit 훅으로 등록합니다. Claude Code 밖에서 하는 커밋도 검사합니다.
+
+- 커밋할 내용에서 키·토큰으로 보이는 값을 찾거나 `gitleaks` 가 없으면 커밋을 막습니다.
+- 저장소에 이미 있는 pre-commit 훅과 함께 실행됩니다.
+- 오탐이면 그 줄에 `gitleaks:allow` 주석을 달거나, 출력된 Fingerprint 를 저장소의 `.gitleaksignore` 에 적습니다.
+- 한 저장소에서만 끄려면 그 안에서 `git config hook.claude-forge-secret-scan.enabled false` 를 실행합니다.
+- Git 이 2.54 보다 낮으면 적용되지 않고, `install.sh` 가 경고합니다.
+- 알려진 키 형식과 무작위성이 높은 문자열을 찾으므로 단순한 비밀번호는 놓칠 수 있습니다.
 
 ### codex PR 리뷰 파이프라인 (프로젝트별로 켬)
 
@@ -101,12 +115,13 @@ Claude Code 가 스펙·구현 계획 문서를 쓰면, 사용자에게 승인�
 | `doc-review-notice.sh` | Write 실행 후 | `docs/superpowers/specs`·`plans` 에 문서가 쓰이면 Claude Code 에 "다 쓴 뒤 리뷰를 요청하라"는 지시를 넣음. 리뷰 요청은 하지 않음 |
 | `doc-review-request.sh` | Claude Code 가 직접 실행 | agy pane 을 새로 띄워 문서 하나를 리뷰하게 함. `--finish` 는 쓴 한도를 기록하고 pane 을 닫음 |
 | `doc-review-prompt.md` | — | agy 가 따르는 리뷰 관점과 결과 파일 형식. 프로젝트에 `.claude/doc-review-prompt.md` 가 있으면 그것을 씀 |
+| `skills/security-side-effect-review/SKILL.md` | — | agy 가 함께 읽는 보안·사이드 이펙트 점검 항목. 프로젝트에 `.agents/skills/security-side-effect-review/SKILL.md` 가 있으면 그것을 씀 |
 
 흐름은 이렇습니다.
 
 1. Claude Code 가 스펙·플랜 문서를 씀 → 훅이 리뷰 지시를 넣음
 2. 문서가 완성되면 Claude Code 가 `doc-review-request.sh <문서>` 실행 → agy pane 이 뜸 (codex pane 이 있으면 그 아래, 없으면 오른쪽)
-3. agy 가 문서 폴더 옆 `reviews/<문서 이름>.review.md` 에 지적을 쓰고 `herdr-core send` 로 끝났음을 알림. 문서와 코드는 고치지 않음
+3. agy 가 문서 폴더 옆 `reviews/<문서 이름>.review.md` 에 지적과 보안·사이드 이펙트 확인 표를 쓰고 `herdr-core send` 로 끝났음을 알림. 문서와 코드는 고치지 않음
 4. Claude Code 가 지적을 확인해 타당한 것만 문서에 반영하고 `doc-review-request.sh --finish` 실행
 
 쓸 프로젝트의 `.claude/settings.local.json` 의 `PostToolUse` 에 아래를 넣습니다.
@@ -116,6 +131,8 @@ Claude Code 가 스펙·구현 계획 문서를 쓰면, 사용자에게 승인�
 ```
 
 - 필요한 것: herdr(`herdr-core`, `herdr-app`), `agy`, `jq`
+- 확인 표는 지적이 없어도 항목마다 근거를 적습니다. 확인하지 못한 항목은 "확인 못 함" 으로 남습니다. "문제 없음" 도 agy 의 판단이므로 중요한 항목은 직접 확인합니다.
+- 프로젝트 전용 점검 항목이 필요하면 스킬을 프로젝트의 `.agents/skills/` 로 복사해 고칩니다. 공개 저장소인 이곳에는 프로젝트 내부 정보를 적지 않습니다.
 - 리뷰마다 agy 를 새로 띄웁니다. 대화를 이어 쓰면 컨텍스트가 쌓여 한도를 몇 배로 씁니다.
 - 쓴 한도는 리뷰 전후의 `agy usage` 차이로 `~/.claude/doc-review/usage.log` 에 남습니다. 같은 계정으로 다른 agy 작업이 돌았으면 섞입니다.
 - 건너뛰려면 `DOC_REVIEW_SKIP=1` 로 Claude Code 를 실행합니다. 대상 경로는 `DOC_REVIEW_PATH_RE` 로 바꿉니다.
@@ -124,7 +141,7 @@ Claude Code 가 스펙·구현 계획 문서를 쓰면, 사용자에게 승인�
 
 ### 스킬
 
-스킬 본문은 이 저장소에 없고, `install.sh` 가 정해 둔 출처에서 받습니다.
+아래 스킬의 본문은 이 저장소에 없고, `install.sh` 가 정해 둔 출처에서 받습니다. 이 저장소에 있는 `skills/security-side-effect-review` 는 agy 문서 리뷰 훅이 직접 읽으므로 따로 설치하지 않습니다.
 
 | 스킬 | 출처 | 기준 |
 |------|------|------|

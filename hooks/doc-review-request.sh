@@ -103,7 +103,15 @@ prompt_file="$HOOK_DIR/doc-review-prompt.md"
 project_prompt="${CLAUDE_PROJECT_DIR:-$PWD}/.claude/doc-review-prompt.md"
 [ -f "$project_prompt" ] && prompt_file="$project_prompt"
 
-message="문서 $doc 를 리뷰해 주세요. 먼저 $prompt_file 을 읽고 그 절차와 형식을 그대로 따릅니다. 문서와 코드는 고치지 않습니다. 리뷰 결과는 $out 파일로 씁니다. 다 쓴 뒤 반드시 이 명령을 실행합니다: $HC send $SELF \"문서 리뷰 완료: $out\""
+# 보안·사이드 이펙트 리뷰 스킬: 프로젝트 것이 있으면 그것을, 없으면 이 저장소 것을 쓴다.
+# hooks 는 ~/.claude 에서 링크로 이어지므로 실제 위치를 기준으로 찾는다.
+skill_name="security-side-effect-review"
+skill_file="$(cd -P "$HOOK_DIR/.." && pwd)/skills/$skill_name/SKILL.md"
+project_skill="${CLAUDE_PROJECT_DIR:-$PWD}/.agents/skills/$skill_name/SKILL.md"
+[ -f "$project_skill" ] && skill_file="$project_skill"
+[ -f "$skill_file" ] || die "리뷰 스킬을 찾지 못했습니다: $skill_file"
+
+message="문서 $doc 를 리뷰해 주세요. 먼저 $prompt_file 을 읽고 그 절차와 형식을 그대로 따릅니다. 이어서 $skill_file 도 읽고, 그 스킬의 보안 확인·사이드 이펙트 확인 표를 결과 파일에 빠짐없이 채웁니다. 문서와 코드는 고치지 않습니다. 리뷰 결과는 $out 파일로 씁니다. 다 쓴 뒤 반드시 이 명령을 실행합니다: $HC send $SELF \"문서 리뷰 완료: $out\""
 
 if [ "${DOC_REVIEW_DRY_RUN:-0}" = "1" ]; then
     printf '[doc-review] agy 에 보낼 문장: %s\n' "$message"
