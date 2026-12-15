@@ -1,10 +1,10 @@
 #!/bin/bash
 # agy 에 스펙·플랜 문서 리뷰 요청 (Claude Code 가 직접 실행)
-# 요청할 때마다 agy pane 을 새로 띄워 문서 하나만 리뷰하게 한다. 대화를 이어 쓰면
+# 요청할 때마다 agy pane 을 새로 띄워 받은 문서(스펙과 플랜)를 한 번에 리뷰하게 한다. 대화를 이어 쓰면
 # 컨텍스트가 쌓여 한도를 몇 배로 쓰기 때문이다. agy 는 결과를 파일로 쓰고 끝났음을 알린다.
 #
-# 사용법: doc-review-request.sh <문서 경로>   리뷰 요청. 이어서 할 일을 stdout 에 찍는다
-#         doc-review-request.sh --finish      리뷰를 읽은 뒤: 쓴 한도를 기록하고 agy pane 을 닫는다
+# 사용법: doc-review-request.sh <문서 경로>...   리뷰 요청. 이어서 할 일을 stdout 에 찍는다
+#         doc-review-request.sh --finish         리뷰를 읽은 뒤: 쓴 한도를 기록하고 agy pane 을 닫는다
 # DOC_REVIEW_DRY_RUN=1 이면 pane 을 띄우지 않고 보낼 문장만 찍는다.
 
 set -u
@@ -82,13 +82,18 @@ finish() {
     exit 0
 }
 
-[ $# -ge 1 ] || die "사용법: doc-review-request.sh <문서 경로> | --finish"
+[ $# -ge 1 ] || die "사용법: doc-review-request.sh <문서 경로>... | --finish"
 [ "$1" = "--finish" ] && finish
 
-[ -f "$1" ] || die "문서를 찾지 못했습니다: $1"
-doc="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
+docs=""
+for arg in "$@"; do
+    [ -f "$arg" ] || die "문서를 찾지 못했습니다: $arg"
+    doc="$(cd "$(dirname "$arg")" && pwd)/$(basename "$arg")"
+    docs="${docs:+$docs, }$doc"
+done
 
-# 결과 파일: 문서 폴더 옆의 reviews/<문서 이름>.review.md, 이미 있으면 -2, -3 ...
+# 결과 파일은 여러 문서라도 하나다. 마지막 문서(보통 플랜)의 이름을 쓴다:
+# 문서 폴더 옆의 reviews/<문서 이름>.review.md, 이미 있으면 -2, -3 ...
 reviews_dir="$(dirname "$(dirname "$doc")")/reviews"
 base="$(basename "$doc" .md)"
 out="$reviews_dir/$base.review.md"
@@ -111,7 +116,7 @@ project_skill="${CLAUDE_PROJECT_DIR:-$PWD}/.agents/skills/$skill_name/SKILL.md"
 [ -f "$project_skill" ] && skill_file="$project_skill"
 [ -f "$skill_file" ] || die "리뷰 스킬을 찾지 못했습니다: $skill_file"
 
-message="문서 $doc 를 리뷰해 주세요. 먼저 $prompt_file 을 읽고 그 절차와 형식을 그대로 따릅니다. 이어서 $skill_file 도 읽고, 그 스킬의 보안 확인·사이드 이펙트 확인 표를 결과 파일에 빠짐없이 채웁니다. 문서와 코드는 고치지 않습니다. 리뷰 결과는 $out 파일로 씁니다. 다 쓴 뒤 반드시 이 명령을 실행합니다: $HC send $SELF \"문서 리뷰 완료: $out\""
+message="다음 문서를 리뷰해 주세요: $docs. 여러 개면 함께 읽고 서로 어긋나는 곳도 봅니다. 먼저 $prompt_file 을 읽고 그 절차와 형식을 그대로 따릅니다. 이어서 $skill_file 도 읽고, 그 스킬의 보안 확인·사이드 이펙트 확인 표를 결과 파일에 빠짐없이 채웁니다. 문서와 코드는 고치지 않습니다. 리뷰 결과는 $out 파일로 씁니다. 다 쓴 뒤 반드시 이 명령을 실행합니다: $HC send $SELF \"문서 리뷰 완료: $out\""
 
 if [ "${DOC_REVIEW_DRY_RUN:-0}" = "1" ]; then
     printf '[doc-review] agy 에 보낼 문장: %s\n' "$message"
@@ -149,7 +154,7 @@ reviewer=$("$APP" do pane.split --direction "$direction" --pane "$pane" --argv '
     | jq -r '.terminal // empty' 2>/dev/null)
 [ -n "$reviewer" ] || die "agy pane 을 만들지 못했습니다."
 
-if ! { mkdir -p "$reviews_dir" && jq -n --arg t "$reviewer" --arg d "$doc" --arg w "${before%% *}" --arg h "${before##* }" \
+if ! { mkdir -p "$reviews_dir" && jq -n --arg t "$reviewer" --arg d "$docs" --arg w "${before%% *}" --arg h "${before##* }" \
     '{terminal: $t, doc: $d, weekly: $w, five_hour: $h}' > "$STATE_FILE"; } 2>/dev/null; then
     close_reviewer "$reviewer"
     die "상태 파일이나 결과 폴더를 만들지 못해 리뷰를 요청하지 않았습니다: $STATE_FILE, $reviews_dir"
@@ -163,13 +168,15 @@ fi
     || die "agy($reviewer) 에 리뷰 요청을 보내지 못했습니다. $HC read $reviewer 로 화면을 확인하세요."
 
 cat <<EOF
-agy($reviewer) 에 $doc 리뷰를 요청했다. 이어서 할 일:
+agy($reviewer) 에 리뷰를 요청했다: $docs. 결과는 파일 하나로 온다. 이어서 할 일:
 1. $HC wait $reviewer 로 리뷰가 끝나기를 기다린다. 한 번의 도구 호출에 wait 하나만 쓰고, timeout 은 실패가 아니라 중간 확인이므로 새 호출로 다시 기다린다. sleep·반복문으로 기다리지 않는다.
    status 가 blocked 로 돌아오면 agy 가 허락을 기다리는 것이다. $HC read $reviewer 로 무엇을 묻는지 보고, 대신 승인하지 말고 사용자에게 agy pane 에서 승인해 달라고 알린다.
 2. 끝나면 $out 을 읽는다.
 3. 지적마다 문서와 실제 코드로 타당한지 확인한다. 타당한 것만 문서에 반영한다.
 4. $HOOK_DIR/doc-review-request.sh --finish 를 실행해 쓴 한도를 기록하고 agy pane 을 닫는다.
-5. 사용자에게 승인을 요청할 때 반영한 지적과 받아들이지 않은 지적(이유 포함)을 함께 보고한다.
+5. 플랜 머리의 "구현 전에 agy 리뷰" 줄을 "agy 리뷰 반영: $out" 으로 바꾼다.
+6. 구현 명령을 받아 돌린 리뷰면 이어서 구현한다. 설계 방향이나 범위가 바뀌는 지적이 있을 때만 구현 전에 사용자에게 묻는다.
+7. 반영한 지적과 받아들이지 않은 지적(이유 포함)을 사용자에게 보고한다.
 재리뷰는 자동으로 돌지 않는다. 필요하면 같은 명령을 다시 실행한다.
 EOF
 exit 0
