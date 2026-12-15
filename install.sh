@@ -3,10 +3,11 @@
 # ~/.claude 의 rules, hooks, cc-chips-custom 을 이 저장소로 가는 링크로 바꾸고,
 # settings.json 은 이 저장소 내용을 ~/.claude/settings.json 에 합친다.
 # Gemini CLI, Codex 폴더가 있으면 rules 를 한 파일로 묶어 각 도구의 전역 지침 파일로 내보낸다.
+# 전역 git 설정에 키 검사 훅을 등록해 모든 저장소의 커밋을 검사한다.
 # 그 밖의 ~/.claude 내용(대화 기록, 프로젝트 메모리, 직접 만든 스킬·명령)은 건드리지 않는다.
 #
 # 사용법: ./install.sh [--links-only]
-#   --links-only  링크와 설정만 맞추고 스킬·플러그인은 받지 않는다.
+#   --links-only  링크와 설정만 맞추고 스킬·플러그인·gitleaks 는 받지 않는다.
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -27,6 +28,11 @@ PLUGINS=(
     "superpowers@superpowers-marketplace obra/superpowers-marketplace 6.0.3"
     "andrej-karpathy-skills@karpathy-skills forrestchang/andrej-karpathy-skills 1.0.0"
 )
+
+# 키 검사: 저장소마다 있는 훅을 가리지 않도록 core.hooksPath 대신 설정 기반 훅을 쓴다.
+SECRET_HOOK="hook.claude-forge-secret-scan"
+SECRET_HOOK_COMMAND='"$HOME/.claude/hooks/git-secret-scan.sh"'
+SECRET_HOOK_MIN_GIT="2.54"
 
 for arg in "$@"; do
     case "$arg" in
@@ -217,6 +223,67 @@ install_skill() {
     fi
 }
 
+git_supports_config_hooks() {
+    local version major minor min_major min_minor
+    version="$(git version | awk '{ print $3 }')"
+    IFS=. read -r major minor _ <<< "$version"
+    IFS=. read -r min_major min_minor <<< "$SECRET_HOOK_MIN_GIT"
+    [ "$major" -gt "$min_major" ] || { [ "$major" -eq "$min_major" ] && [ "${minor%%[!0-9]*}" -ge "$min_minor" ]; }
+}
+
+install_gitleaks() {
+    if command -v gitleaks >/dev/null; then
+        echo "  확인: gitleaks $(gitleaks version)"
+        return 0
+    fi
+    if [ "$LINKS_ONLY" = false ] && command -v brew >/dev/null && brew install gitleaks; then
+        echo "  설치: gitleaks"
+        return 0
+    fi
+    echo "  주의: gitleaks 가 없습니다. 설치할 때까지 모든 저장소의 커밋이 막힙니다." >&2
+    echo "        설치: brew install gitleaks (그 밖의 방법: https://github.com/gitleaks/gitleaks#installing)" >&2
+    return 1
+}
+
+# 임시 저장소에서 일반 파일은 커밋되고 가짜 키는 막히는지 본다.
+verify_secret_scan() (
+    tmp="$(mktemp -d)" || exit 1
+    trap 'rm -rf "$tmp"' EXIT
+    try_commit() {
+        git -C "$tmp" add -A && git -C "$tmp" -c user.name=test -c user.email=test@example.com \
+            -c commit.gpgsign=false commit -qm test 2>&1
+    }
+    git -C "$tmp" init -q || exit 1
+    echo "hello" > "$tmp/clean.txt"
+    try_commit >/dev/null || exit 1
+    python3 -c '
+import secrets, string
+chars = string.ascii_letters + string.digits
+print("token = ghp_" + "".join(secrets.choice(chars) for _ in range(36)))' > "$tmp/leak.txt"
+    if out="$(try_commit)"; then
+        exit 1
+    fi
+    [[ "$out" == *"RuleID"* ]]
+)
+
+# 모든 저장소의 커밋 전에 키 검사가 돌도록 전역 git 설정에 등록한다.
+setup_secret_scan() {
+    if ! git_supports_config_hooks; then
+        echo "  주의: 키 검사가 적용되지 않았습니다. Git $SECRET_HOOK_MIN_GIT 이상이 필요합니다 (지금: $(git version))" >&2
+        return 0
+    fi
+    git config --global --replace-all "$SECRET_HOOK.event" pre-commit
+    git config --global --replace-all "$SECRET_HOOK.command" "$SECRET_HOOK_COMMAND"
+    echo "  등록: 전역 git pre-commit 키 검사"
+
+    install_gitleaks || return 0
+    if ! verify_secret_scan; then
+        echo "  실패: 키 검사가 제대로 동작하지 않습니다 (git hook list pre-commit 으로 확인하세요)" >&2
+        return 1
+    fi
+    echo "  확인: 가짜 키 커밋이 막힙니다"
+}
+
 installed_plugin_version() {
     claude plugin list --json 2>/dev/null | jq -r --arg id "$1" '.[] | select(.id == $id) | .version' 2>/dev/null || true
 }
@@ -268,6 +335,11 @@ main() {
         exit 1
     fi
     echo "연결 확인 완료."
+
+    if ! setup_secret_scan; then
+        echo "설치를 끝내지 못했습니다." >&2
+        exit 1
+    fi
 
     if [ "$LINKS_ONLY" = true ]; then
         return 0

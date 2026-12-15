@@ -13,6 +13,8 @@ cd ~/claude-forge-share
 
 Claude Code, `git`, `python3`, `jq` 가 먼저 설치돼 있어야 합니다. macOS 와 Linux 에서 동작하고, Windows 는 WSL 에서 설치합니다.
 
+커밋 전 키 검사에는 Git 2.54 이상과 `gitleaks` 가 필요합니다. `gitleaks` 는 Homebrew 가 있으면 `install.sh` 가 설치합니다.
+
 클론만으로는 적용되지 않습니다. `./install.sh` 를 실행해야 `~/.claude` 에 연결됩니다. 설치 후에도 이 폴더를 지우면 안 됩니다.
 
 자세한 설치 과정, 주의할 점, 되돌리는 방법은 [SETUP.ko.md](SETUP.ko.md) 에 있습니다.
@@ -22,10 +24,10 @@ Claude Code, `git`, `python3`, `jq` 가 먼저 설치돼 있어야 합니다. ma
 | 경로 | 내용 | 적용 방식 |
 |------|------|-----------|
 | `rules/` | 모든 프로젝트에 적용되는 규칙 9개 | `~/.claude/rules` 로 링크 |
-| `hooks/` | 도구 호출 전후에 실행되는 스크립트 6개, 프로젝트별로 켜는 codex PR 리뷰 훅 2개·agy 문서 리뷰 훅 2개 | `~/.claude/hooks` 로 링크 |
+| `hooks/` | 도구 호출 전후에 실행되는 스크립트 6개, 커밋 전 키 검사 훅 1개, 프로젝트별로 켜는 codex PR 리뷰 훅 2개·agy 문서 리뷰 훅 2개 | `~/.claude/hooks` 로 링크 |
 | `cc-chips-custom/` | 상태줄 | `~/.claude/cc-chips-custom` 으로 링크 |
 | `settings.json` | 권한, 훅 연결, 플러그인 활성화, 기본 모델·테마 | `~/.claude/settings.json` 에 병합 |
-| `install.sh` | 위 항목을 연결하고 스킬·플러그인을 설치, 규칙을 다른 도구로 내보냄 | 직접 실행 |
+| `install.sh` | 위 항목을 연결하고 스킬·플러그인을 설치, 규칙을 다른 도구로 내보냄, 전역 git 키 검사 훅 등록 | 직접 실행 |
 
 ### 규칙
 
@@ -51,6 +53,17 @@ Claude Code, `git`, `python3`, `jq` 가 먼저 설치돼 있어야 합니다. ma
 | `rate-limiter.sh` | MCP 도구 호출 전 | 호출 속도 제한 |
 | `mcp-usage-tracker.sh` | MCP 도구 호출 전 | 호출 기록을 `~/.claude/mcp-usage.log` 에 남김 |
 | `task-completed.sh` | 태스크 완료 시 | 완료 기록 |
+
+### 커밋 전 키 검사 (모든 저장소)
+
+`install.sh` 가 전역 git 설정에 `git-secret-scan.sh` 를 pre-commit 훅으로 등록합니다. Claude Code 밖에서 하는 커밋도 검사합니다.
+
+- 커밋할 내용에서 키·토큰으로 보이는 값을 찾거나 `gitleaks` 가 없으면 커밋을 막습니다.
+- 저장소에 이미 있는 pre-commit 훅과 함께 실행됩니다.
+- 오탐이면 그 줄에 `gitleaks:allow` 주석을 달거나, 출력된 Fingerprint 를 저장소의 `.gitleaksignore` 에 적습니다.
+- 한 저장소에서만 끄려면 그 안에서 `git config hook.claude-forge-secret-scan.enabled false` 를 실행합니다.
+- Git 이 2.54 보다 낮으면 적용되지 않고, `install.sh` 가 경고합니다.
+- 알려진 키 형식과 무작위성이 높은 문자열을 찾으므로 단순한 비밀번호는 놓칠 수 있습니다.
 
 ### codex PR 리뷰 파이프라인 (프로젝트별로 켬)
 
