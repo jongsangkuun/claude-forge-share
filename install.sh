@@ -3,6 +3,7 @@
 # ~/.claude 의 rules, hooks, cc-chips-custom 을 이 저장소로 가는 링크로 바꾸고,
 # settings.json 은 이 저장소 내용을 ~/.claude/settings.json 에 합친다.
 # Gemini CLI, Codex 폴더가 있으면 rules 를 한 파일로 묶어 각 도구의 전역 지침 파일로 내보낸다.
+# codex, agy 폴더가 있으면 같은 훅을 각 도구의 hooks.json 에 합친다.
 # 전역 git 설정에 키 검사 훅을 등록해 모든 저장소의 커밋을 검사한다.
 # 그 밖의 ~/.claude 내용(대화 기록, 프로젝트 메모리, 직접 만든 스킬·명령)은 건드리지 않는다.
 #
@@ -159,6 +160,58 @@ export_rules() {
     mv "$tmp" "$dst"
     chmod 644 "$dst"
     echo "  내보냄: $dst"
+}
+
+# codex hooks.json: 이 저장소 훅(agent-hook.py)만 새 내용으로 바꾸고 다른 도구가 넣은 훅은 남긴다.
+# codex 는 훅 승인을 순서로 기억하므로 저장소 훅을 항상 뒤에 붙인다.
+CODEX_HOOKS_FILTER='
+    def ours: any(.hooks[]?; (.command // "") | contains("/.claude/hooks/agent-hook.py"));
+    ($live[0] // {}) as $l | $repo[0].hooks as $r
+    | (($l.hooks // {}) | map_values(map(select(ours | not)))) as $local
+    | $l | .hooks = (
+        reduce ((($local | keys_unsorted) + ($r | keys_unsorted)) | unique | .[]) as $e ({};
+            .[$e] = (($local[$e] // []) + ($r[$e] // [])))
+        | with_entries(select(.value | length > 0)))
+'
+# agy hooks.json: 최상위 이름이 훅 묶음이라 이 저장소 묶음만 바꾼다.
+AGY_HOOKS_FILTER='($live[0] // {}) + $repo[0]'
+
+merge_agent_hooks() {
+    local tool="$1" dst="$2" filter="$3" live=/dev/null tmp
+    [ -f "$dst" ] && live="$dst"
+    mkdir -p "$(dirname "$dst")"
+    tmp="$(mktemp "$dst.XXXXXX")"
+    if ! jq -n --slurpfile live "$live" --slurpfile repo "$REPO_DIR/agent-hooks/$tool.json" "$filter" > "$tmp"; then
+        rm -f "$tmp"
+        echo "  실패: $dst 를 합치지 못했습니다 (JSON 형식을 확인하세요)" >&2
+        exit 1
+    fi
+    if [ -f "$dst" ] && same_json "$dst" "$tmp"; then
+        rm -f "$tmp"
+        echo "  그대로 둠: $tool 훅"
+        return 0
+    fi
+    backup_path "$dst" "$tool-hooks.json"
+    mv "$tmp" "$dst"
+    chmod 644 "$dst"
+    echo "  병합: $tool 훅 → $dst"
+    if [ "$tool" = codex ]; then
+        echo "  할 일: codex 를 실행해 /hooks 에서 새 훅을 승인하세요. 승인 전에는 실행되지 않습니다."
+    fi
+}
+
+install_agent_hooks() {
+    local codex_dir="${CODEX_HOME:-$HOME/.codex}"
+    if [ -d "$codex_dir" ]; then
+        merge_agent_hooks codex "$codex_dir/hooks.json" "$CODEX_HOOKS_FILTER"
+    else
+        echo "  건너뜀: codex 훅 ($codex_dir 없음)"
+    fi
+    if [ -d "$HOME/.gemini/antigravity-cli" ]; then
+        merge_agent_hooks agy "$HOME/.gemini/config/hooks.json" "$AGY_HOOKS_FILTER"
+    else
+        echo "  건너뜀: agy 훅 ($HOME/.gemini/antigravity-cli 없음)"
+    fi
 }
 
 # 링크가 살아 있고, 저장소 설정이 빠짐없이 반영됐고, 저장소 훅 스크립트가 모두 실행 가능한지 본다.
@@ -329,6 +382,7 @@ main() {
     merge_settings
     export_rules "$HOME/.gemini" GEMINI.md
     export_rules "${CODEX_HOME:-$HOME/.codex}" AGENTS.md
+    install_agent_hooks
 
     if ! verify; then
         echo "설치를 끝내지 못했습니다." >&2
