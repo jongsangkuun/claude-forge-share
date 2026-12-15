@@ -25,7 +25,7 @@ grep -Eq "$PATH_RE" <<<"$file" || exit 0
 jq -n --arg f "$file" --arg s "$HOOK_DIR/doc-review-request.sh" '{
     hookSpecificOutput: {
         hookEventName: "PostToolUse",
-        additionalContext: ("스펙·플랜 문서 " + $f + " 가 쓰였다. 문서를 다 쓴 뒤(자체 점검까지 끝낸 뒤), 사용자에게 승인을 요청하기 전에 " + $s + " " + $f + " 를 한 번 실행해 agy 리뷰를 받는다. 문서를 아직 쓰는 중이면 끝난 뒤에 실행한다. 이미 이 문서의 리뷰를 요청했으면 다시 요청하지 않는다.")
+        additionalContext: ("스펙·플랜 문서 " + $f + " 가 쓰였다. 문서를 다 쓴 뒤(자체 점검까지 끝낸 뒤), 사용자에게 승인을 요청하기 전에 " + ($s | @sh) + " " + ($f | @sh) + " 를 한 번 실행해 agy 리뷰를 받는다. 문서를 아직 쓰는 중이면 끝난 뒤에 실행한다. 이미 이 문서의 리뷰를 요청했으면 다시 요청하지 않는다.")
     }
 }'
 exit 0

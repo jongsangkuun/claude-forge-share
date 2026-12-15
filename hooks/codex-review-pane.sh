@@ -59,7 +59,9 @@ pane=$("$APP" ls 2>/dev/null \
 # 창에 보이지 않는 터미널(백그라운드 실행)이면 pane 을 만들지 않는다
 [ -n "$pane" ] || exit 0
 
-created=$("$APP" do pane.split --direction right --pane "$pane" --argv '["codex"]' 2>/dev/null \
+# 승인 요청은 자동 검토로 넘기고(--approve-for-me), 작업 폴더는 이 프로젝트로 고정한다
+argv=$(jq -cn --arg d "${CLAUDE_PROJECT_DIR:-$PWD}" '["codex", "--approve-for-me", "--cd", $d]')
+created=$("$APP" do pane.split --direction right --pane "$pane" --argv "$argv" 2>/dev/null \
     | jq -r '.terminal // empty' 2>/dev/null)
 [ -n "$created" ] || exit 0
 

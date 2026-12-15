@@ -42,6 +42,12 @@ pane_of() {
         | head -1
 }
 
+status_of() {
+    "$APP" ls 2>/dev/null \
+        | jq -r --arg t "$1" '.spaces[]?.tabs[]?.terminals[]? | select(.terminal == $t) | .status // ""' 2>/dev/null \
+        | head -1
+}
+
 close_reviewer() {
     local terminal="$1" pane
     [ -n "$terminal" ] || return 0
@@ -104,16 +110,23 @@ if [ "${DOC_REVIEW_DRY_RUN:-0}" = "1" ]; then
     exit 0
 fi
 
-# 지난 리뷰의 agy pane 이 남아 있으면 닫는다 (--finish 를 건너뛴 경우)
+# 지난 리뷰의 agy pane 이 남아 있으면 닫는다 (--finish 를 건너뛴 경우). 아직 리뷰 중이면 끊지 않는다.
 if [ -f "$STATE_FILE" ]; then
-    close_reviewer "$(jq -r '.terminal // ""' "$STATE_FILE" 2>/dev/null)"
+    previous=$(jq -r '.terminal // ""' "$STATE_FILE" 2>/dev/null)
+    if [ -n "$previous" ] && [ "$(status_of "$previous")" = "working" ]; then
+        die "agy($previous) 가 $(jq -r '.doc // ""' "$STATE_FILE") 를 아직 리뷰하고 있습니다. 끝난 뒤 --finish 를 실행하고 다시 요청하세요."
+    fi
+    close_reviewer "$previous"
     rm -f "$STATE_FILE"
 fi
+
+# 상태를 적을 수 없으면 --finish 가 pane 을 찾지 못하므로 띄우기 전에 확인한다
+mkdir -p "$STATE_DIR" 2>/dev/null && [ -w "$STATE_DIR" ] || die "상태 폴더를 쓸 수 없습니다: $STATE_DIR"
 
 # codex 리뷰 pane 이 떠 있으면 그 아래에, 없으면 Claude Code pane 오른쪽에 띄운다
 direction=right
 pane=$(pane_of "$SELF")
-codex_terminal=$(cat "$HOME/.claude/codex-review/$SELF" 2>/dev/null)
+codex_terminal=$(cat "${CODEX_REVIEW_STATE_DIR:-$HOME/.claude/codex-review}/$SELF" 2>/dev/null)
 if [ -n "$codex_terminal" ]; then
     codex_pane=$(pane_of "$codex_terminal")
     if [ -n "$codex_pane" ]; then
@@ -128,9 +141,11 @@ reviewer=$("$APP" do pane.split --direction "$direction" --pane "$pane" --argv '
     | jq -r '.terminal // empty' 2>/dev/null)
 [ -n "$reviewer" ] || die "agy pane 을 만들지 못했습니다."
 
-mkdir -p "$STATE_DIR" "$reviews_dir"
-jq -n --arg t "$reviewer" --arg d "$doc" --arg w "${before%% *}" --arg h "${before##* }" \
-    '{terminal: $t, doc: $d, weekly: $w, five_hour: $h}' > "$STATE_FILE"
+if ! { mkdir -p "$reviews_dir" && jq -n --arg t "$reviewer" --arg d "$doc" --arg w "${before%% *}" --arg h "${before##* }" \
+    '{terminal: $t, doc: $d, weekly: $w, five_hour: $h}' > "$STATE_FILE"; } 2>/dev/null; then
+    close_reviewer "$reviewer"
+    die "상태 파일이나 결과 폴더를 만들지 못해 리뷰를 요청하지 않았습니다: $STATE_FILE, $reviews_dir"
+fi
 
 # 입력 포커스를 Claude Code pane 으로 되돌리고, agy 가 첫 메시지를 받을 수 있을 때까지 기다린다
 "$APP" do pane.focus --terminal "$SELF" >/dev/null 2>&1 || true
