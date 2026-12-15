@@ -1,0 +1,37 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "^Bash$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$HOME/.claude/hooks/agent-hook.py\" codex PreToolUse remote-command-guard.sh",
+            "timeout": 20
+          }
+        ]
+      },
+      {
+        "matcher": "^mcp__",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$HOME/.claude/hooks/agent-hook.py\" codex PreToolUse rate-limiter.sh mcp-usage-tracker.sh",
+            "timeout": 20
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$HOME/.claude/hooks/agent-hook.py\" codex PostToolUse output-secret-filter.sh code-quality-reminder.sh",
+            "timeout": 20
+          }
+        ]
+      }
+    ]
+  }
+}

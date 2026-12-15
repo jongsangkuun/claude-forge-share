@@ -10,7 +10,7 @@ Claude Code 글로벌 설정 묶음입니다. [sangrokjung/claude-forge](https:/
 | `cc-chips-custom/` | 상태줄 |
 | 플러그인 | superpowers, andrej-karpathy-skills (설치 중에 받음) |
 | 단독 스킬 | code-review-skill (설치 중에 받음) |
-| 다른 도구 | Gemini CLI, Codex 용 전역 지침 파일 (`rules/` 를 묶어 내보냄) |
+| 다른 도구 | Gemini CLI, Codex 용 전역 지침 파일 (`rules/` 를 묶어 내보냄), codex·agy 용 훅 (`agent-hooks/`) |
 
 ## 준비물
 
@@ -34,7 +34,7 @@ cd ~/claude-forge-share
 
 1. `~/.claude` 의 `rules`, `hooks`, `cc-chips-custom` 을 이 저장소로 가는 링크로 바꿉니다. 이미 있던 것은 지우지 않고 `~/.claude/backups/claude-forge-share-<날짜>/` 로 옮깁니다.
 2. 이 저장소의 `settings.json` 을 `~/.claude/settings.json` 에 합칩니다. 같은 키는 저장소 값으로 덮어쓰고, 그 컴퓨터에만 있는 키와 훅(터미널·에이전트 관리 앱이 써넣은 것)은 남깁니다. `~/.claude/hooks/` 를 가리키는 훅은 저장소 것으로 보고 저장소 내용으로 바꿉니다.
-3. `~/.gemini`, `~/.codex` 폴더가 있으면 `rules/` 를 묶어 `GEMINI.md`, `AGENTS.md` 로 내보냅니다.
+3. `~/.gemini`, `~/.codex` 폴더가 있으면 `rules/` 를 묶어 `GEMINI.md`, `AGENTS.md` 로 내보냅니다. codex 와 agy 가 있으면 훅도 각 도구의 `hooks.json` 에 합칩니다. codex 는 `/hooks` 에서 새 훅을 승인해야 실행됩니다.
 4. 전역 git 설정에 커밋 전 키 검사 훅을 등록하고, `gitleaks` 가 없으면 Homebrew 로 설치한 뒤, 가짜 키 커밋이 막히는지 확인합니다. Git 이 2.54 보다 낮으면 경고하고 건너뜁니다.
 5. 대화 기록, 프로젝트 메모리, 직접 만든 스킬·명령 등 `~/.claude` 의 나머지는 건드리지 않습니다.
 6. 스킬 1개와 플러그인 2개를 설치할지 묻습니다.
@@ -65,7 +65,7 @@ cd ~/claude-forge-share
 - 묶은 파일은 복사본입니다. `rules/` 를 고치거나 `git pull` 한 뒤에는 `./install.sh` 를 다시 실행해야 반영됩니다.
 - 이미 있던 지침 파일은 `~/.claude/backups/claude-forge-share-<날짜>/` 로 옮깁니다. 이 스크립트가 만든 파일은 백업 없이 새로 씁니다.
 - 도구를 나중에 설치했다면 한 번 실행해 폴더가 생긴 뒤 `./install.sh` 를 다시 실행합니다.
-- 옮겨지는 것은 규칙뿐입니다. `hooks/`, `settings.json` 의 권한, 스킬·플러그인은 Claude Code 에만 적용됩니다.
+- codex 와 agy 에는 훅도 일부 연결합니다. 어떤 훅인지는 README 에 있습니다. `settings.json` 의 권한, 스킬·플러그인은 Claude Code 에만 적용됩니다.
 - 규칙에는 Claude Code 전용 표현(`WebFetch` 금지, `superpowers:*` 스킬 이름)이 그대로 들어 있습니다. `testing.md` 는 Claude Code 에서는 테스트 파일을 다룰 때만 적용되지만, 묶은 파일에서는 항상 적용됩니다.
 - Antigravity 도 `~/.gemini/GEMINI.md` 를 씁니다. 같이 쓰면 서로 덮어쓸 수 있습니다.
 
@@ -94,6 +94,7 @@ Claude Code 안에서 실행합니다.
 ## 되돌리기
 
 ```bash
+./install.sh --remove-agent-hooks   # 이 저장소 폴더에서 실행. codex, agy 에 넣은 훅만 제거
 git config --global --remove-section hook.claude-forge-secret-scan   # 먼저 실행 (안 하면 커밋이 막힘)
 cd ~/.claude && rm rules hooks cc-chips-custom
 rm -rf skills/code-review-skill
