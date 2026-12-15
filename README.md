@@ -85,17 +85,11 @@ Claude Code 가 PR 을 올리면 옆 pane 의 codex(Codex CLI)가 리뷰 댓글�
 ```
 
 - 필요한 것: herdr(`herdr-core`, `herdr-app`), `codex`, `gh`, `jq`
+- agy PR 리뷰 훅을 쓰던 프로젝트는 `git pull` 뒤 옛 훅 파일(`agy-review-*`)이 없어져 훅이 실행되지 않습니다. 그 프로젝트의 `.claude/settings.local.json` 에서 `agy-review-pane.sh`·`agy-review-request.sh` 를 `codex-review-*` 로 바꾸고, `.claude/agy-review-prompt.md` 를 두었다면 `.claude/codex-review-prompt.md` 로 이름을 바꾼 뒤 리뷰자 표기를 `[Codex-{모델명}-Review]` 로 고칩니다. 이 저장소를 이전 커밋으로 되돌릴 때는 설정도 옛 이름으로 되돌립니다.
+- codex 는 `--approve-for-me` 로 띄웁니다. 샌드박스 밖 실행이 필요한 명령(`gh`, `herdr-core send`)의 승인 요청을 사람 대신 자동 검토가 처리하므로 리뷰 중에 멈추지 않습니다.
 - 리뷰는 한 번만 돕니다. 고친 뒤 다시 받으려면 `~/.claude/hooks/codex-review-request.sh <PR 주소|번호>` 를 실행합니다.
 - 리뷰 댓글은 `gh` 에 로그인된 계정 이름으로 올라갑니다.
-- codex 가 명령 실행 허락을 물으면 codex pane 에서 직접 승인해야 합니다. Claude Code 는 대신 승인하지 않고 알려 주기만 합니다.
-- codex 는 기본 샌드박스에서 네트워크와 작업 폴더 밖 접근을 막으므로 `gh api` 와 `herdr-core send`(다른 터미널에 메시지를 보내는 명령)에서 허락을 묻습니다. 매번 멈추지 않게 하려면 `~/.codex/rules/default.rules` 에 허용 규칙을 넣습니다. 이미 떠 있는 codex 에는 적용되지 않으니 codex 를 새로 띄웁니다.
-
-  ```starlark
-  prefix_rule(pattern = ["gh"], decision = "allow")
-  prefix_rule(pattern = [["herdr-core", "/Users/<사용자>/.local/bin/herdr-core"]], decision = "allow")
-  ```
-
-  훅이 `herdr-core` 를 전체 경로로 안내하므로 이름과 전체 경로를 둘 다 넣습니다. 이 허용은 `send` 뿐 아니라 `gh`·`herdr-core` 의 모든 하위 명령에 걸리고, 허용된 명령은 샌드박스 밖에서 실행됩니다.
+- 자동 검토가 거절해 codex 가 사람의 허락을 물으면 codex pane 에서 직접 승인해야 합니다. Claude Code 는 대신 승인하지 않고 알려 주기만 합니다.
 - git worktree 에는 `.claude/settings.local.json` 이 따라가지 않으므로, worktree 에서도 쓰려면 그 폴더에 같은 파일을 둡니다.
 
 ### agy 스펙·플랜 문서 리뷰 (프로젝트별로 켬)
