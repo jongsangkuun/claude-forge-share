@@ -22,7 +22,7 @@ Claude Code, `git`, `python3`, `jq` 가 먼저 설치돼 있어야 합니다. ma
 | 경로 | 내용 | 적용 방식 |
 |------|------|-----------|
 | `rules/` | 모든 프로젝트에 적용되는 규칙 9개 | `~/.claude/rules` 로 링크 |
-| `hooks/` | 도구 호출 전후에 실행되는 스크립트 6개, 프로젝트별로 켜는 codex PR 리뷰 훅 2개 | `~/.claude/hooks` 로 링크 |
+| `hooks/` | 도구 호출 전후에 실행되는 스크립트 6개, 프로젝트별로 켜는 codex PR 리뷰 훅 2개·agy 문서 리뷰 훅 2개 | `~/.claude/hooks` 로 링크 |
 | `cc-chips-custom/` | 상태줄 | `~/.claude/cc-chips-custom` 으로 링크 |
 | `settings.json` | 권한, 훅 연결, 플러그인 활성화, 기본 모델·테마 | `~/.claude/settings.json` 에 병합 |
 | `install.sh` | 위 항목을 연결하고 스킬·플러그인을 설치, 규칙을 다른 도구로 내보냄 | 직접 실행 |
@@ -97,6 +97,36 @@ Claude Code 가 PR 을 올리면 옆 pane 의 codex(Codex CLI)가 리뷰 댓글�
 
   훅이 `herdr-core` 를 전체 경로로 안내하므로 이름과 전체 경로를 둘 다 넣습니다. 이 허용은 `send` 뿐 아니라 `gh`·`herdr-core` 의 모든 하위 명령에 걸리고, 허용된 명령은 샌드박스 밖에서 실행됩니다.
 - git worktree 에는 `.claude/settings.local.json` 이 따라가지 않으므로, worktree 에서도 쓰려면 그 폴더에 같은 파일을 둡니다.
+
+### agy 스펙·플랜 문서 리뷰 (프로젝트별로 켬)
+
+Claude Code 가 스펙·구현 계획 문서를 쓰면, 사용자에게 승인을 요청하기 전에 agy(Antigravity CLI)가 문서를 실제 코드와 대조해 리뷰합니다. PR 이 없으므로 결과는 GitHub 댓글이 아니라 파일로 남습니다. herdr 안에서만 동작합니다.
+
+| 파일 | 시점 | 하는 일 |
+|------|------|---------|
+| `doc-review-notice.sh` | Write 실행 후 | `docs/superpowers/specs`·`plans` 에 문서가 쓰이면 Claude Code 에 "다 쓴 뒤 리뷰를 요청하라"는 지시를 넣음. 리뷰 요청은 하지 않음 |
+| `doc-review-request.sh` | Claude Code 가 직접 실행 | agy pane 을 새로 띄워 문서 하나를 리뷰하게 함. `--finish` 는 쓴 한도를 기록하고 pane 을 닫음 |
+| `doc-review-prompt.md` | — | agy 가 따르는 리뷰 관점과 결과 파일 형식. 프로젝트에 `.claude/doc-review-prompt.md` 가 있으면 그것을 씀 |
+
+흐름은 이렇습니다.
+
+1. Claude Code 가 스펙·플랜 문서를 씀 → 훅이 리뷰 지시를 넣음
+2. 문서가 완성되면 Claude Code 가 `doc-review-request.sh <문서>` 실행 → agy pane 이 뜸 (codex pane 이 있으면 그 아래, 없으면 오른쪽)
+3. agy 가 문서 폴더 옆 `reviews/<문서 이름>.review.md` 에 지적을 쓰고 `herdr-core send` 로 끝났음을 알림. 문서와 코드는 고치지 않음
+4. Claude Code 가 지적을 확인해 타당한 것만 문서에 반영하고 `doc-review-request.sh --finish` 실행
+
+쓸 프로젝트의 `.claude/settings.local.json` 의 `PostToolUse` 에 아래를 넣습니다.
+
+```json
+{ "matcher": "Write", "hooks": [{ "type": "command", "command": "~/.claude/hooks/doc-review-notice.sh", "timeout": 10 }] }
+```
+
+- 필요한 것: herdr(`herdr-core`, `herdr-app`), `agy`, `jq`
+- 리뷰마다 agy 를 새로 띄웁니다. 대화를 이어 쓰면 컨텍스트가 쌓여 한도를 몇 배로 씁니다.
+- 쓴 한도는 리뷰 전후의 `agy usage` 차이로 `~/.claude/doc-review/usage.log` 에 남습니다. 같은 계정으로 다른 agy 작업이 돌았으면 섞입니다.
+- 건너뛰려면 `DOC_REVIEW_SKIP=1` 로 Claude Code 를 실행합니다. 대상 경로는 `DOC_REVIEW_PATH_RE` 로 바꿉니다.
+- 문서를 Edit 로만 고칠 때는 지시가 다시 들어가지 않습니다. 재리뷰는 `doc-review-request.sh <문서>` 를 다시 실행합니다 (결과 파일은 `.review-2.md` 로 따로 남음).
+- agy 가 허락을 물으면 agy pane 에서 직접 승인해야 합니다.
 
 ### 스킬
 
