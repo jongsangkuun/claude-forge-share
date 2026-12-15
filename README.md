@@ -25,6 +25,7 @@ Claude Code, `git`, `python3`, `jq` 가 먼저 설치돼 있어야 합니다. ma
 |------|------|-----------|
 | `rules/` | 모든 프로젝트에 적용되는 규칙 10개 | `~/.claude/rules` 로 링크 |
 | `hooks/` | 도구 호출 전후에 실행되는 스크립트 6개, 커밋 전 키 검사 훅 1개, 프로젝트별로 켜는 codex PR 리뷰 훅 2개·agy 문서 리뷰 훅 2개 | `~/.claude/hooks` 로 링크 |
+| `agent-hooks/` | 같은 훅을 codex, agy 에 연결하는 설정 | 각 도구의 `hooks.json` 에 병합 |
 | `cc-chips-custom/` | 상태줄 | `~/.claude/cc-chips-custom` 으로 링크 |
 | `settings.json` | 권한, 훅 연결, 플러그인 활성화, 기본 모델·테마 | `~/.claude/settings.json` 에 병합 |
 | `install.sh` | 위 항목을 연결하고 스킬·플러그인을 설치, 규칙을 다른 도구로 내보냄, 전역 git 키 검사 훅 등록 | 직접 실행 |
@@ -48,12 +49,28 @@ Claude Code, `git`, `python3`, `jq` 가 먼저 설치돼 있어야 합니다. ma
 
 | 파일 | 시점 | 하는 일 |
 |------|------|---------|
-| `output-secret-filter.sh` | 도구 실행 후 | 출력에 섞인 비밀값을 가림 |
+| `output-secret-filter.sh` | 도구 실행 후 | 출력에 섞인 키·토큰을 가림. 비밀번호 같은 느슨한 패턴은 원격 세션에서만 |
 | `code-quality-reminder.sh` | 파일 수정 후 | 품질 점검 알림 |
 | `remote-command-guard.sh` | Bash 실행 전 | 원격 세션에서 위험한 명령 차단 |
 | `rate-limiter.sh` | MCP 도구 호출 전 | 호출 속도 제한 |
 | `mcp-usage-tracker.sh` | MCP 도구 호출 전 | 호출 기록을 `~/.claude/mcp-usage.log` 에 남김 |
 | `task-completed.sh` | 태스크 완료 시 | 완료 기록 |
+
+### codex, agy 에서 쓰는 훅
+
+`install.sh` 가 같은 훅을 codex(`~/.codex/hooks.json`)와 agy(`~/.gemini/config/hooks.json`)에도 연결합니다. 두 도구는 입력·출력 형식이 달라 `agent-hook.py` 가 변환합니다. 다른 도구가 넣어 둔 훅은 그대로 둡니다.
+
+| 훅 | codex | agy |
+|------|------|------|
+| `output-secret-filter.sh` | O | O |
+| `code-quality-reminder.sh` | O | O |
+| `mcp-usage-tracker.sh` | O | O |
+| `remote-command-guard.sh`, `rate-limiter.sh` | 원격 세션에서만 | 원격 세션에서만 |
+| `task-completed.sh`, PR·문서 리뷰 훅 | X | X |
+
+- **codex 는 승인이 필요합니다.** 설치한 뒤 codex 의 `/hooks` 에서 새 훅을 한 번 승인해야 실행됩니다.
+- 연결할 훅은 `agent-hooks/codex.json`, `agent-hooks/agy.json` 에서 바꾸고 `./install.sh` 를 다시 실행합니다.
+- 테스트: `python3 -m unittest discover tests`
 
 ### 커밋 전 키 검사 (모든 저장소)
 
@@ -160,7 +177,7 @@ Claude Code 가 스펙·구현 계획 문서를 쓰면, 사용자에게 승인�
 | Gemini CLI | `~/.gemini/GEMINI.md` |
 | Codex | `~/.codex/AGENTS.md` |
 
-옮겨지는 것은 규칙뿐입니다. 훅, 권한 설정, 스킬·플러그인은 Claude Code 에만 적용됩니다. 자세한 내용은 [SETUP.ko.md](SETUP.ko.md) 에 있습니다.
+codex 와 agy 에는 훅도 일부 연결합니다(위 표 참고). 권한 설정과 스킬·플러그인은 Claude Code 에만 적용됩니다. 자세한 내용은 [SETUP.ko.md](SETUP.ko.md) 에 있습니다.
 
 ## 설치 전에 알아 둘 것
 
