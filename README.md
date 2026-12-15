@@ -108,21 +108,21 @@ Claude Code 가 PR 을 올리면 옆 pane 의 codex(Codex CLI)가 리뷰 댓글�
 
 ### agy 스펙·플랜 문서 리뷰 (프로젝트별로 켬)
 
-Claude Code 가 스펙·구현 계획 문서를 쓰면, 사용자에게 승인을 요청하기 전에 agy(Antigravity CLI)가 문서를 실제 코드와 대조해 리뷰합니다. PR 이 없으므로 결과는 GitHub 댓글이 아니라 파일로 남습니다. herdr 안에서만 동작합니다.
+Claude Code 가 쓴 스펙·구현 계획 문서를, 구현 명령을 받았을 때 agy(Antigravity CLI)가 한 번에 실제 코드와 대조해 리뷰합니다. 문서는 구현 전까지 계속 바뀌므로 쓸 때마다 리뷰하지 않습니다. PR 이 없으므로 결과는 GitHub 댓글이 아니라 파일로 남습니다. herdr 안에서만 동작합니다.
 
 | 파일 | 시점 | 하는 일 |
 |------|------|---------|
-| `doc-review-notice.sh` | Write 실행 후 | `docs/superpowers/specs`·`plans` 에 문서가 쓰이면 Claude Code 에 "다 쓴 뒤 리뷰를 요청하라"는 지시를 넣음. 리뷰 요청은 하지 않음 |
-| `doc-review-request.sh` | Claude Code 가 직접 실행 | agy pane 을 새로 띄워 문서 하나를 리뷰하게 함. `--finish` 는 쓴 한도를 기록하고 pane 을 닫음 |
+| `doc-review-notice.sh` | Write 실행 후 | `docs/superpowers/specs`·`plans` 에 문서가 쓰이면 Claude Code 에 "구현 명령을 받으면 코드를 쓰기 전에 리뷰를 요청하라"는 지시를 넣음. 리뷰 요청은 하지 않음 |
+| `doc-review-request.sh` | Claude Code 가 직접 실행 | agy pane 을 새로 띄워 받은 문서(스펙과 플랜)를 함께 리뷰하게 함. `--finish` 는 쓴 한도를 기록하고 pane 을 닫음 |
 | `doc-review-prompt.md` | — | agy 가 따르는 리뷰 관점과 결과 파일 형식. 프로젝트에 `.claude/doc-review-prompt.md` 가 있으면 그것을 씀 |
 | `skills/security-side-effect-review/SKILL.md` | — | agy 가 함께 읽는 보안·사이드 이펙트 점검 항목. 프로젝트에 `.agents/skills/security-side-effect-review/SKILL.md` 가 있으면 그것을 씀 |
 
 흐름은 이렇습니다.
 
-1. Claude Code 가 스펙·플랜 문서를 씀 → 훅이 리뷰 지시를 넣음
-2. 문서가 완성되면 Claude Code 가 `doc-review-request.sh <문서>` 실행 → agy pane 이 뜸 (codex pane 이 있으면 그 아래, 없으면 오른쪽)
-3. agy 가 문서 폴더 옆 `reviews/<문서 이름>.review.md` 에 지적과 보안·사이드 이펙트 확인 표를 쓰고 `herdr-core send` 로 끝났음을 알림. 문서와 코드는 고치지 않음
-4. Claude Code 가 지적을 확인해 타당한 것만 문서에 반영하고 `doc-review-request.sh --finish` 실행
+1. Claude Code 가 스펙·플랜 문서를 씀 → 훅이 지시를 넣음. 이때는 리뷰하지 않고, 플랜 머리에 리뷰 명령 한 줄을 적어 새 세션에서도 잊지 않게 함
+2. 사용자가 구현하라고 하면 Claude Code 가 코드를 쓰기 전에 `doc-review-request.sh <스펙> <플랜>` 실행 → agy pane 이 뜸 (codex pane 이 있으면 그 아래, 없으면 오른쪽)
+3. agy 가 문서 폴더 옆 `reviews/<마지막 문서 이름>.review.md` 하나에 지적과 보안·사이드 이펙트 확인 표를 쓰고 `herdr-core send` 로 끝났음을 알림. 문서와 코드는 고치지 않음
+4. Claude Code 가 지적을 확인해 타당한 것만 문서에 반영하고 `doc-review-request.sh --finish` 실행한 뒤 이어서 구현함. 설계 방향이나 범위가 바뀌는 지적이 있을 때만 먼저 물음
 
 쓸 프로젝트의 `.claude/settings.local.json` 의 `PostToolUse` 에 아래를 넣습니다.
 
@@ -136,7 +136,7 @@ Claude Code 가 스펙·구현 계획 문서를 쓰면, 사용자에게 승인�
 - 리뷰마다 agy 를 새로 띄웁니다. 대화를 이어 쓰면 컨텍스트가 쌓여 한도를 몇 배로 씁니다.
 - 쓴 한도는 리뷰 전후의 `agy usage` 차이로 `~/.claude/doc-review/usage.log` 에 남습니다. 같은 계정으로 다른 agy 작업이 돌았으면 섞입니다.
 - 건너뛰려면 `DOC_REVIEW_SKIP=1` 로 Claude Code 를 실행합니다. 대상 경로는 `DOC_REVIEW_PATH_RE` 로 바꿉니다.
-- 문서를 Edit 로만 고칠 때는 지시가 다시 들어가지 않습니다. 재리뷰는 `doc-review-request.sh <문서>` 를 다시 실행합니다 (결과 파일은 `.review-2.md` 로 따로 남음).
+- 문서를 Edit 로만 고칠 때는 지시가 다시 들어가지 않습니다. 인증·공개 API 처럼 위험한 설계는 플랜을 쓰기 전에 "리뷰해" 라고 하면 먼저 리뷰합니다. 재리뷰는 `doc-review-request.sh <문서>...` 를 다시 실행합니다 (결과 파일은 `.review-2.md` 로 따로 남음).
 - agy 가 허락을 물으면 agy pane 에서 직접 승인해야 합니다.
 
 ### 스킬
