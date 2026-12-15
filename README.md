@@ -23,7 +23,7 @@ Claude Code, `git`, `python3`, `jq` 가 먼저 설치돼 있어야 합니다. ma
 
 | 경로 | 내용 | 적용 방식 |
 |------|------|-----------|
-| `rules/` | 모든 프로젝트에 적용되는 규칙 9개 | `~/.claude/rules` 로 링크 |
+| `rules/` | 모든 프로젝트에 적용되는 규칙 10개 | `~/.claude/rules` 로 링크 |
 | `hooks/` | 도구 호출 전후에 실행되는 스크립트 6개, 커밋 전 키 검사 훅 1개, 프로젝트별로 켜는 codex PR 리뷰 훅 2개·agy 문서 리뷰 훅 2개 | `~/.claude/hooks` 로 링크 |
 | `cc-chips-custom/` | 상태줄 | `~/.claude/cc-chips-custom` 으로 링크 |
 | `settings.json` | 권한, 훅 연결, 플러그인 활성화, 기본 모델·테마 | `~/.claude/settings.json` 에 병합 |
@@ -42,6 +42,7 @@ Claude Code, `git`, `python3`, `jq` 가 먼저 설치돼 있어야 합니다. ma
 | `date-calculation.md` | 날짜 계산은 암산하지 않고 `date`·`python3` 로 |
 | `testing.md` | 테스트 작성 기준 (테스트 파일을 다룰 때만 적용) |
 | `environment.md` | 작업 디렉토리, 기술 스택, IDE |
+| `context7.md` | 라이브러리·도구 질문은 Context7 MCP 로 최신 문서를 확인 |
 
 ### 훅
 
