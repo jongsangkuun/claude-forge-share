@@ -67,6 +67,35 @@ class SecretFilterTest(unittest.TestCase):
         response = {"stdout": "lorem ipsum\n" * 200_000 + GITHUB_KEY}
         self.assertNotIn(GITHUB_KEY, claude_filter(response)["updatedToolOutput"]["stdout"])
 
+    def test_long_single_line_does_not_time_out(self):
+        result, _ = agent("codex", "PostToolUse", ["output-secret-filter.sh"],
+                          {"tool_name": "Bash", "tool_input": {}, "tool_response": "a" * 300_000 + f"\n{GITHUB_KEY}"})
+        self.assertIn("***MASKED***", result.stdout)
+        self.assertNotIn(GITHUB_KEY, result.stdout)
+
+    def test_masks_url_encoded_key(self):
+        encoded = "q%3D" + GITHUB_KEY.replace("_", "%5F")
+        self.assertNotIn(encoded, claude_filter({"stdout": encoded})["updatedToolOutput"]["stdout"])
+
+    def test_masks_every_part_of_dotted_key(self):
+        parts = ["eyJhbGciOiJIUzI1NiJ9", "eyJyb2xlIjoic2VydmljZSJ9", "c2lnbmF0dXJlLXBhcnQ"]
+        for quote in ("", '"'):
+            line = f"SUPABASE_SERVICE_ROLE_KEY={quote}{'.'.join(parts)}{quote} next"
+            output = claude_filter({"stdout": line})["updatedToolOutput"]["stdout"]
+            self.assertFalse([part for part in parts if part in output], output)
+            self.assertTrue(output.endswith(" next"))
+
+    def test_code_reading_env_is_untouched(self):
+        for line in ("OPENAI_API_KEY=process.env.OPENAI_API_KEY", "GITHUB_TOKEN=${GITHUB_TOKEN_FROM_VAULT}"):
+            self.assertIsNone(claude_filter({"stdout": line}), line)
+
+    def test_masks_object_keys_without_losing_items(self):
+        other = GITHUB_KEY[:8] + "Z" * 32 + GITHUB_KEY[-4:]
+        output = claude_filter({"rows": {GITHUB_KEY: 1, other: 2}})["updatedToolOutput"]
+        self.assertNotIn(GITHUB_KEY, json.dumps(output))
+        self.assertNotIn(other, json.dumps(output))
+        self.assertEqual(sorted(output["rows"].values()), [1, 2])
+
     def test_loose_patterns_only_in_remote_session(self):
         response = {"stdout": "login(password=request.form['password'])"}
         self.assertIsNone(claude_filter(response))
@@ -127,6 +156,49 @@ class AgyTest(unittest.TestCase):
                           agy_call("run_command", {"CommandLine": "printenv | cat"}), session="remote")
         self.assertEqual(result.returncode, 0)
         self.assertEqual(json.loads(result.stdout)["decision"], "deny")
+
+
+class InstallTest(unittest.TestCase):
+    """다른 도구의 훅은 설치, 재설치, 제거 어느 때도 사라지면 안 된다."""
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        home = Path(temp.name) / "my home"
+        self.codex = home / "codex dir" / "hooks.json"
+        self.agy = home / ".gemini" / "config" / "hooks.json"
+        for folder in (self.codex.parent, self.agy.parent, home / ".gemini" / "antigravity-cli"):
+            folder.mkdir(parents=True)
+        self.env = {**os.environ, "HOME": str(home), "CODEX_HOME": str(self.codex.parent),
+                    "XDG_CONFIG_HOME": str(home / ".config")}
+
+    def install(self, option):
+        subprocess.run([str(HOOKS.parent / "install.sh"), option], env=self.env,
+                       check=True, capture_output=True, timeout=60)
+
+    def commands(self):
+        events = json.loads(self.codex.read_text())["hooks"]
+        return [hook["command"] for groups in events.values() for group in groups for hook in group["hooks"]]
+
+    def test_other_hooks_survive(self):
+        other = {"type": "command", "command": "python3 /opt/other/agent-hook.py"}
+        audit = {"type": "command", "command": "audit-local"}
+        self.codex.write_text(json.dumps({"hooks": {"PreToolUse": [{"hooks": [other]}]}}))
+        self.agy.write_text(json.dumps({"other": {"Stop": [other]}}))
+        self.install("--links-only")
+        self.assertEqual(len(self.commands()), 4)
+
+        # 사용자가 저장소 훅과 같은 그룹에 자기 훅을 더한 경우
+        data = json.loads(self.codex.read_text())
+        data["hooks"]["PreToolUse"][1]["hooks"].append(audit)
+        self.codex.write_text(json.dumps(data))
+        self.install("--links-only")
+        self.assertEqual(len(self.commands()), 5)
+        self.assertIn("audit-local", self.commands())
+
+        self.install("--remove-agent-hooks")
+        self.assertEqual(sorted(self.commands()), ["audit-local", other["command"]])
+        self.assertEqual(json.loads(self.agy.read_text()), {"other": {"Stop": [other]}})
 
 
 class BadInputTest(unittest.TestCase):

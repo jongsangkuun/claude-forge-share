@@ -23,9 +23,9 @@ STRICT = {
     "GitHub Token": r"\bgh[psou]_[a-zA-Z0-9]{36,}\b",
     "GitLab PAT": r"\bglpat-[a-zA-Z0-9_-]{20,}\b",
     "NPM Token": r"\bnpm_[a-zA-Z0-9]{36,}\b",
-    # 값이 $VAR, <자리표시자>, {템플릿} 이면 비밀값이 아니다
+    # 값이 $VAR, <자리표시자>, {템플릿}, process.env 같은 코드면 비밀값이 아니다
     "Env Secret": r"\b(?:AWS_SECRET_ACCESS_KEY|OPENAI_API_KEY|ANTHROPIC_API_KEY|TELEGRAM_BOT_TOKEN"
-                  r"|GITHUB_TOKEN|SUPABASE_SERVICE_ROLE_KEY)=[\"']?[a-zA-Z0-9+/_:-]{20,}",
+                  r"|GITHUB_TOKEN|SUPABASE_SERVICE_ROLE_KEY)=[\"']?(?!(?:process|os|import)\.)[^\s\"'$<{\\]{20,}",
     "Private Key": r"-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----(?:(?:\\n|\\r|\s)*[A-Za-z0-9+/=]{16,})+",
 }
 
@@ -41,7 +41,8 @@ LOOSE = {
 ENCODED = {
     "base64": (re.compile(r"[A-Za-z0-9+/]{20,}={0,2}"),
                lambda chunk: base64.b64decode(chunk, validate=True).decode("utf-8", errors="ignore")),
-    "url": (re.compile(r"(?:[A-Za-z0-9_.~-]*%[0-9A-Fa-f]{2})+[A-Za-z0-9_.~-]*"), urllib.parse.unquote),
+    "url": (re.compile(r"[A-Za-z0-9_.~%-]{20,}"),
+            lambda chunk: urllib.parse.unquote(chunk) if "%" in chunk else ""),
 }
 
 
@@ -81,8 +82,20 @@ def mask_any(value, patterns, found):
     if isinstance(value, list):
         return [mask_any(item, patterns, found) for item in value]
     if isinstance(value, dict):
-        return {key: mask_any(item, patterns, found) for key, item in value.items()}
+        return mask_dict(value, patterns, found)
     return value
+
+
+def mask_dict(value, patterns, found):
+    """키도 가린다. 가린 키가 서로 같아지면 번호를 붙여 항목을 잃지 않는다."""
+    masked = {}
+    for key, item in value.items():
+        base = mask_text(key, patterns, found)
+        name, number = base, 2
+        while name in masked or (name != key and name in value):
+            name, number = f"{base} ({number})", number + 1
+        masked[name] = mask_any(item, patterns, found)
+    return masked
 
 
 def write_log(tool_name, found, session):

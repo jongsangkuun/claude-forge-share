@@ -7,8 +7,9 @@
 # 전역 git 설정에 키 검사 훅을 등록해 모든 저장소의 커밋을 검사한다.
 # 그 밖의 ~/.claude 내용(대화 기록, 프로젝트 메모리, 직접 만든 스킬·명령)은 건드리지 않는다.
 #
-# 사용법: ./install.sh [--links-only]
+# 사용법: ./install.sh [--links-only | --remove-agent-hooks]
 #   --links-only  링크와 설정만 맞추고 스킬·플러그인·gitleaks 는 받지 않는다.
+#   --remove-agent-hooks  codex, agy 의 hooks.json 에서 이 저장소 훅만 지우고 끝낸다.
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -16,6 +17,7 @@ CLAUDE_DIR="$HOME/.claude"
 BACKUP_DIR="$CLAUDE_DIR/backups/claude-forge-share-$(date +%Y%m%d_%H%M%S)"
 LINK_ITEMS=(rules hooks cc-chips-custom)
 LINKS_ONLY=false
+REMOVE_AGENT_HOOKS=false
 BUNDLE_MARKER="<!-- claude-forge-share 가 rules/ 를 묶어 만든 파일 -->"
 
 # 단독 스킬: 마켓플레이스에 없어 정해 둔 커밋을 그대로 받는다.
@@ -38,6 +40,7 @@ SECRET_HOOK_MIN_GIT="2.54"
 for arg in "$@"; do
     case "$arg" in
         --links-only) LINKS_ONLY=true ;;
+        --remove-agent-hooks) REMOVE_AGENT_HOOKS=true ;;
         *) echo "알 수 없는 옵션: $arg" >&2; exit 2 ;;
     esac
 done
@@ -162,26 +165,36 @@ export_rules() {
     echo "  내보냄: $dst"
 }
 
-# codex hooks.json: 이 저장소 훅(agent-hook.py)만 새 내용으로 바꾸고 다른 도구가 넣은 훅은 남긴다.
+# codex hooks.json: 이 저장소 훅(agent-hook.py) 명령만 새 내용으로 바꾸고, 같은 그룹에 있더라도 다른 훅은 남긴다.
 # codex 는 훅 승인을 순서로 기억하므로 저장소 훅을 항상 뒤에 붙인다.
 CODEX_HOOKS_FILTER='
-    def ours: any(.hooks[]?; (.command // "") | contains("/.claude/hooks/agent-hook.py"));
-    ($live[0] // {}) as $l | $repo[0].hooks as $r
-    | (($l.hooks // {}) | map_values(map(select(ours | not)))) as $local
+    def ours: (.command // "") | contains("/.claude/hooks/agent-hook.py");
+    def without_ours:
+        if any(.hooks[]?; ours) then .hooks |= map(select(ours | not)) | select(.hooks | length > 0) else . end;
+    ($live[0] // {}) as $l | (if $remove then {} else $repo[0].hooks end) as $r
+    | (($l.hooks // {}) | map_values(map(without_ours))) as $local
     | $l | .hooks = (
         reduce ((($local | keys_unsorted) + ($r | keys_unsorted)) | unique | .[]) as $e ({};
             .[$e] = (($local[$e] // []) + ($r[$e] // [])))
         | with_entries(select(.value | length > 0)))
 '
 # agy hooks.json: 최상위 이름이 훅 묶음이라 이 저장소 묶음만 바꾼다.
-AGY_HOOKS_FILTER='($live[0] // {}) + $repo[0]'
+AGY_HOOKS_FILTER='
+    ($live[0] // {}) as $l
+    | if $remove then $l | with_entries(select(.key as $k | $repo[0] | has($k) | not)) else $l + $repo[0] end
+'
 
 merge_agent_hooks() {
     local tool="$1" dst="$2" filter="$3" live=/dev/null tmp
-    [ -f "$dst" ] && live="$dst"
+    if [ -f "$dst" ]; then
+        live="$dst"
+    elif [ "$REMOVE_AGENT_HOOKS" = true ]; then
+        return 0
+    fi
     mkdir -p "$(dirname "$dst")"
     tmp="$(mktemp "$dst.XXXXXX")"
-    if ! jq -n --slurpfile live "$live" --slurpfile repo "$REPO_DIR/agent-hooks/$tool.json" "$filter" > "$tmp"; then
+    if ! jq -n --argjson remove "$REMOVE_AGENT_HOOKS" --slurpfile live "$live" \
+        --slurpfile repo "$REPO_DIR/agent-hooks/$tool.json" "$filter" > "$tmp"; then
         rm -f "$tmp"
         echo "  실패: $dst 를 합치지 못했습니다 (JSON 형식을 확인하세요)" >&2
         exit 1
@@ -195,7 +208,7 @@ merge_agent_hooks() {
     mv "$tmp" "$dst"
     chmod 644 "$dst"
     echo "  병합: $tool 훅 → $dst"
-    if [ "$tool" = codex ]; then
+    if [ "$tool" = codex ] && [ "$REMOVE_AGENT_HOOKS" = false ]; then
         echo "  할 일: codex 를 실행해 /hooks 에서 새 훅을 승인하세요. 승인 전에는 실행되지 않습니다."
     fi
 }
@@ -377,6 +390,10 @@ install_extras() {
 
 main() {
     check_deps
+    if [ "$REMOVE_AGENT_HOOKS" = true ]; then
+        install_agent_hooks
+        return 0
+    fi
     echo "설정을 연결합니다: $REPO_DIR → $CLAUDE_DIR"
     link_items
     merge_settings

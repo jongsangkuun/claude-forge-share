@@ -94,13 +94,11 @@ Claude Code 안에서 실행합니다.
 ## 되돌리기
 
 ```bash
+./install.sh --remove-agent-hooks   # 이 저장소 폴더에서 실행. codex, agy 에 넣은 훅만 제거
 git config --global --remove-section hook.claude-forge-secret-scan   # 먼저 실행 (안 하면 커밋이 막힘)
 cd ~/.claude && rm rules hooks cc-chips-custom
 rm -rf skills/code-review-skill
 rm -f ~/.gemini/GEMINI.md ~/.codex/AGENTS.md   # 내보낸 지침 파일
-# codex, agy 에 넣은 훅만 제거 (다른 도구의 훅은 남김)
-f=~/.codex/hooks.json; [ -f $f ] && jq '.hooks |= (map_values(map(select(any(.hooks[]?; (.command // "") | contains("agent-hook.py")) | not))) | with_entries(select(.value | length > 0)))' $f > $f.new && mv $f.new $f
-f=~/.gemini/config/hooks.json; [ -f $f ] && jq 'del(."claude-forge-share")' $f > $f.new && mv $f.new $f
 # 백업이 있었다면 (settings.json 은 백업본으로 덮어씁니다)
 mv -f backups/claude-forge-share-<날짜>/* .
 ```
