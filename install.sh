@@ -1,6 +1,6 @@
 #!/bin/bash
 # Claude Code 글로벌 설정 설치.
-# ~/.claude 의 rules, hooks, cc-chips-custom 을 이 저장소로 가는 링크로 바꾸고,
+# ~/.claude 의 rules, hooks, cc-chips-custom 과 skills/ 아래 정해 둔 스킬을 이 저장소로 가는 링크로 바꾸고,
 # settings.json 은 이 저장소 내용을 ~/.claude/settings.json 에 합친다.
 # Gemini CLI, Codex 폴더가 있으면 rules 를 한 파일로 묶어 각 도구의 전역 지침 파일로 내보낸다.
 # codex, agy 폴더가 있으면 같은 훅을 각 도구의 hooks.json 에 합친다.
@@ -16,6 +16,9 @@ REPO_DIR="$(cd "$(dirname "$0")" && pwd)"
 CLAUDE_DIR="$HOME/.claude"
 BACKUP_DIR="$CLAUDE_DIR/backups/claude-forge-share-$(date +%Y%m%d_%H%M%S)"
 LINK_ITEMS=(rules hooks cc-chips-custom)
+# ~/.claude/skills 에 하나씩 연결할 이 저장소의 스킬.
+# security-side-effect-review 는 agy 문서 리뷰 훅이 직접 읽으므로 연결하지 않는다.
+LINK_SKILLS=(review-flow context7-mcp)
 LINKS_ONLY=false
 REMOVE_AGENT_HOOKS=false
 BUNDLE_MARKER="<!-- claude-forge-share 가 rules/ 를 묶어 만든 파일 -->"
@@ -28,9 +31,13 @@ SKILL_COMMIT="4850184dfd7765ea7b3c5c4e9b6cf8e0815ee7cb"
 # 플러그인: "이름@마켓플레이스 마켓플레이스저장소 기대버전"
 # 설치 명령에 버전 지정이 없어 고정은 못 하고, 다르면 알려 주기만 한다.
 PLUGINS=(
-    "superpowers@superpowers-marketplace obra/superpowers-marketplace 6.0.3"
+    "superpowers@superpowers-marketplace obra/superpowers-marketplace 7.1.0"
     "andrej-karpathy-skills@karpathy-skills forrestchang/andrej-karpathy-skills 1.0.0"
 )
+
+# MCP 서버: 사용자 범위(-s user)로 등록한다. 이미 있으면 키·헤더를 지우지 않도록 건드리지 않는다.
+CONTEXT7_MCP_URL="https://mcp.context7.com/mcp"
+SERENA_MCP_ARGS=(start-mcp-server --context claude-code --project-from-cwd)
 
 # 키 검사: 저장소마다 있는 훅을 가리지 않도록 core.hooksPath 대신 설정 기반 훅을 쓴다.
 SECRET_HOOK="hook.claude-forge-secret-scan"
@@ -83,6 +90,26 @@ link_items() {
         backup_path "$dst" "$item"
         ln -s "$src" "$dst"
         echo "  연결: $item"
+    done
+}
+
+# 스킬은 폴더째 링크하면 직접 만든 스킬이 섞이므로 스킬마다 링크한다.
+link_skills() {
+    mkdir -p "$CLAUDE_DIR/skills"
+    local name src dst
+    for name in "${LINK_SKILLS[@]}"; do
+        src="$REPO_DIR/skills/$name" dst="$CLAUDE_DIR/skills/$name"
+        if [ ! -f "$src/SKILL.md" ]; then
+            echo "저장소에 스킬 $name 이 없습니다: $src" >&2
+            exit 1
+        fi
+        if [ -L "$dst" ] && [ "$(readlink "$dst")" = "$src" ]; then
+            echo "  그대로 둠: skills/$name"
+            continue
+        fi
+        backup_path "$dst" "skills-$name"
+        ln -s "$src" "$dst"
+        echo "  연결: skills/$name"
     done
 }
 
@@ -229,10 +256,16 @@ install_agent_hooks() {
 
 # 링크가 살아 있고, 저장소 설정이 빠짐없이 반영됐고, 저장소 훅 스크립트가 모두 실행 가능한지 본다.
 verify() {
-    local errors=0 expected
+    local errors=0 expected name
     for item in "${LINK_ITEMS[@]}"; do
         if [ ! -e "$CLAUDE_DIR/$item" ]; then
             echo "  실패: $item 링크가 깨졌습니다" >&2
+            errors=$((errors + 1))
+        fi
+    done
+    for name in "${LINK_SKILLS[@]}"; do
+        if [ ! -f "$CLAUDE_DIR/skills/$name/SKILL.md" ]; then
+            echo "  실패: skills/$name 링크가 깨졌습니다" >&2
             errors=$((errors + 1))
         fi
     done
@@ -374,18 +407,41 @@ install_plugins() {
     done
 }
 
+# 등록 명령을 받아, 같은 이름이 없을 때만 실행한다.
+add_mcp_server() {
+    local name="$1"
+    shift
+    if claude mcp get "$name" >/dev/null 2>&1; then
+        echo "  그대로 둠: MCP $name"
+    elif claude mcp add -s user "$name" "$@" >/dev/null; then
+        echo "  등록: MCP $name"
+    else
+        echo "  실패: MCP $name 등록" >&2
+    fi
+}
+
+install_mcp_servers() {
+    add_mcp_server context7 --transport http "$CONTEXT7_MCP_URL"
+    if command -v serena >/dev/null; then
+        add_mcp_server serena -- serena "${SERENA_MCP_ARGS[@]}"
+    else
+        echo "  주의: serena 명령이 없어 serena MCP 등록을 건너뜁니다 (설치: https://github.com/oraios/serena)" >&2
+    fi
+}
+
 install_extras() {
     echo ""
-    if ! ask "스킬($SKILL_NAME)과 플러그인(superpowers, andrej-karpathy-skills)을 설치할까요?"; then
+    if ! ask "스킬($SKILL_NAME), 플러그인(superpowers, andrej-karpathy-skills), MCP 서버(context7, serena)를 설치할까요?"; then
         echo "  건너뜀. 나중에 ./install.sh 를 다시 실행하거나 SETUP.ko.md 를 따라 설치할 수 있습니다."
         return 0
     fi
     install_skill
     if ! command -v claude >/dev/null; then
-        echo "  claude 명령이 없어 플러그인 설치를 건너뜁니다. Claude Code 설치 후 다시 실행해 주세요."
+        echo "  claude 명령이 없어 플러그인·MCP 설치를 건너뜁니다. Claude Code 설치 후 다시 실행해 주세요."
         return 0
     fi
     install_plugins
+    install_mcp_servers
 }
 
 main() {
@@ -396,6 +452,7 @@ main() {
     fi
     echo "설정을 연결합니다: $REPO_DIR → $CLAUDE_DIR"
     link_items
+    link_skills
     merge_settings
     export_rules "$HOME/.gemini" GEMINI.md
     export_rules "${CODEX_HOME:-$HOME/.codex}" AGENTS.md
