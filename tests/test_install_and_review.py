@@ -199,6 +199,20 @@ class CodexReviewRequestTest(unittest.TestCase):
     def test_hash_inside_word_is_not_a_comment(self):
         self.assertFalse(self.requested("gh pr create -t issue#1 --web", f"{PR_URL}\n"))
 
+    def test_here_string_is_not_a_heredoc(self):
+        command = "read -r base <<< 'main'\ngh pr create --base \"$base\" --fill"
+        self.assertTrue(self.requested(command, f"{PR_URL}\n"))
+
+    def test_backslash_quoted_heredoc_body_is_skipped(self):
+        command = "cat <<\\EOF\ngh pr create --fill\nhttps://github.com/a/b/pull/7\nEOF\necho done"
+        self.assertFalse(self.requested(command, f"gh pr create --fill\n{PR_URL}\ndone\n"))
+
+    def test_unknown_heredoc_syntax_asks_for_manual_request(self):
+        payload = {"tool_input": {"command": "cat <<$X\ngh pr create\n"}, "tool_response": {"stdout": f"{PR_URL}\n"}}
+        result = subprocess.run([str(self.hook)], input=json.dumps(payload), capture_output=True,
+                                text=True, env=self.env, timeout=30)
+        self.assertIn("해석하지 못해", result.stdout)
+
     def test_web_does_not_request_review(self):
         self.assertFalse(self.requested("gh pr create --web", f"{PR_URL}\n"))
 

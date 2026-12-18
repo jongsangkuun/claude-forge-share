@@ -12,7 +12,8 @@ import sys
 
 SEPARATORS = "();<>|&\n"
 WORD_BREAK = " \t\n;&|()<>"
-HEREDOC = re.compile(r"<<(-?)[ \t]*(['\"]?)([A-Za-z0-9_.-]+)\2")
+# 구분자: WORD, 'WORD', "WORD", \WORD. 인용을 풀면 모두 같은 구분자다.
+HEREDOC = re.compile(r"<<(-?)[ \t]*(?:\\([A-Za-z0-9_.-]+)|(['\"])([A-Za-z0-9_.-]+)\3|([A-Za-z0-9_.-]+))")
 NO_PR_OPTIONS = ("-h", "--help", "-w", "--web")
 ASSIGNMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=")
 
@@ -52,9 +53,16 @@ def strip_comments_and_heredocs(command):
         elif c == "#" and (i == 0 or command[i - 1] in WORD_BREAK):
             end = command.find("\n", i)
             i = len(command) if end < 0 else end
-        elif command.startswith("<<", i) and not command.startswith("<<<", i) and HEREDOC.match(command, i):
+        elif command.startswith("<<<", i):
+            # here-string 은 본문이 없다. 세 글자를 한 번에 넘겨야 뒤의 << 를 히어도큐먼트로 보지 않는다
+            out.append(" ")
+            i += 3
+        elif command.startswith("<<", i):
             match = HEREDOC.match(command, i)
-            pending.append((match.group(1) == "-", match.group(3)))
+            if not match:
+                raise ValueError("알 수 없는 히어도큐먼트 구분자")
+            word = match.group(2) or match.group(4) or match.group(5)
+            pending.append((match.group(1) == "-", word))
             out.append(" ")
             i = match.end()
         elif c == "\n" and pending:
