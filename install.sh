@@ -187,7 +187,7 @@ rules_bundle() {
     done
 }
 
-# Gemini CLI 와 Codex 는 rules 폴더가 아니라 전역 지침 파일 하나를 읽는다.
+# Codex 와 agy(Gemini CLI 와 같은 파일) 는 rules 폴더가 아니라 전역 지침 파일 하나를 읽는다.
 # 도구 폴더가 있을 때만 만들고, 이 스크립트가 만들지 않은 기존 파일은 백업한다.
 export_rules() {
     local dir="$1" file="$2" dst="$1/$2" tool tmp

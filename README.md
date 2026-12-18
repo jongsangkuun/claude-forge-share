@@ -1,6 +1,8 @@
 # claude-forge-share
 
-어느 컴퓨터에서든 같은 규칙·훅·스킬로 Claude Code 를 쓰기 위한 글로벌 설정 묶음입니다. 규칙은 Gemini CLI 와 Codex 에도 내보냅니다.
+어느 컴퓨터에서든 같은 규칙·훅·스킬로 Claude Code 를 쓰기 위한 글로벌 설정 묶음입니다.
+
+**기본 환경은 herdr 안에서 쓰는 Claude Code + Codex 입니다.** Claude Code 가 코드를 쓰고, 옆 pane 의 codex 가 PR 을 리뷰합니다. 규칙과 일부 훅은 Codex 에도 연결합니다. agy(Antigravity CLI)를 쓰는 경우에만 `--with-agy` 로 agy 연결과 스펙·플랜 문서 리뷰를 추가합니다.
 [sangrokjung/claude-forge](https://github.com/sangrokjung/claude-forge) v2.2.0 에서 실제로 쓰는 부분만 남겼습니다.
 
 ## 빠른 설치
@@ -8,10 +10,17 @@
 ```bash
 git clone https://github.com/jongsangkuun/claude-forge-share.git ~/claude-forge-share
 cd ~/claude-forge-share
-./install.sh
+./install.sh              # 기본: Claude Code + Codex
+./install.sh --with-agy   # 선택: agy 도 연결
 ```
 
-Claude Code, `git`, `python3`, `jq` 가 먼저 설치돼 있어야 합니다. macOS 와 Linux 에서 동작하고, Windows 는 WSL 에서 설치합니다.
+| 구분 | 필요한 것 |
+|------|-----------|
+| 필수 | Claude Code, `git`, `python3`, `jq` |
+| 기본 환경 | herdr(`herdr-core`, `herdr-app`), `codex`, `gh` — 없으면 `install.sh` 가 경고하고, codex PR 리뷰가 돌지 않습니다 |
+| 선택 | `agy` (`--with-agy` 일 때) |
+
+macOS 와 Linux 에서 동작하고, Windows 는 WSL 에서 설치합니다.
 
 커밋 전 키 검사에는 Git 2.54 이상과 `gitleaks` 가 필요합니다. `gitleaks` 는 Homebrew 가 있으면 `install.sh` 가 설치합니다.
 
@@ -25,7 +34,7 @@ Claude Code, `git`, `python3`, `jq` 가 먼저 설치돼 있어야 합니다. ma
 |------|------|-----------|
 | `rules/` | 모든 프로젝트에 적용되는 규칙 10개 | `~/.claude/rules` 로 링크 |
 | `hooks/` | 도구 호출 전후에 실행되는 스크립트 6개, 커밋 전 키 검사 훅 1개, 프로젝트별로 켜는 codex PR 리뷰 훅 2개·agy 문서 리뷰 훅 2개 | `~/.claude/hooks` 로 링크 |
-| `agent-hooks/` | 같은 훅을 codex, agy 에 연결하는 설정 | 각 도구의 `hooks.json` 에 병합 |
+| `agent-hooks/` | 같은 훅을 codex(기본), agy(`--with-agy`) 에 연결하는 설정 | 각 도구의 `hooks.json` 에 병합 |
 | `cc-chips-custom/` | 상태줄 | `~/.claude/cc-chips-custom` 으로 링크 |
 | `skills/` | 직접 쓰는 스킬 `review-flow`, `context7-mcp` 와 agy 문서 리뷰용 스킬 | 앞의 두 스킬만 `~/.claude/skills/<이름>` 으로 링크 |
 | `settings.json` | 권한, 훅 연결, 플러그인 활성화, 기본 모델·테마 | `~/.claude/settings.json` 에 병합 |
@@ -59,7 +68,7 @@ Claude Code, `git`, `python3`, `jq` 가 먼저 설치돼 있어야 합니다. ma
 
 ### codex, agy 에서 쓰는 훅
 
-`install.sh` 가 같은 훅을 codex(`~/.codex/hooks.json`)와 agy(`~/.gemini/config/hooks.json`)에도 연결합니다. 두 도구는 입력·출력 형식이 달라 `agent-hook.py` 가 변환합니다. 다른 도구가 넣어 둔 훅은 그대로 둡니다.
+`install.sh` 가 같은 훅을 codex(`~/.codex/hooks.json`)에 연결합니다. `--with-agy` 로 실행하면 agy(`~/.gemini/config/hooks.json`)에도 연결합니다. 두 도구는 입력·출력 형식이 달라 `agent-hook.py` 가 변환합니다. 다른 도구가 넣어 둔 훅은 그대로 둡니다.
 
 | 훅 | codex | agy |
 |------|------|------|
@@ -70,7 +79,8 @@ Claude Code, `git`, `python3`, `jq` 가 먼저 설치돼 있어야 합니다. ma
 | `task-completed.sh`, PR·문서 리뷰 훅 | X | X |
 
 - **codex 는 승인이 필요합니다.** 설치한 뒤 codex 의 `/hooks` 에서 새 훅을 한 번 승인해야 실행됩니다.
-- 연결할 훅은 `agent-hooks/codex.json`, `agent-hooks/agy.json` 에서 바꾸고 `./install.sh` 를 다시 실행합니다.
+- 연결할 훅은 `agent-hooks/codex.json`, `agent-hooks/agy.json` 에서 바꾸고 `./install.sh` 를 다시 실행합니다. agy 를 쓰면 `--with-agy` 를 붙입니다.
+- `--with-agy` 없이 다시 실행해도 이미 연결한 agy 훅은 그대로 둡니다. 지우려면 `./install.sh --remove-agent-hooks` 를 씁니다.
 - 테스트: `python3 -m unittest discover tests`
 
 ### 커밋 전 키 검사 (모든 저장소)
@@ -84,9 +94,9 @@ Claude Code, `git`, `python3`, `jq` 가 먼저 설치돼 있어야 합니다. ma
 - Git 이 2.54 보다 낮으면 적용되지 않고, `install.sh` 가 경고합니다.
 - 알려진 키 형식과 무작위성이 높은 문자열을 찾으므로 단순한 비밀번호는 놓칠 수 있습니다.
 
-### codex PR 리뷰 파이프라인 (프로젝트별로 켬)
+### codex PR 리뷰 파이프라인 (기본, 프로젝트별로 켬)
 
-Claude Code 가 PR 을 올리면 옆 pane 의 codex(Codex CLI)가 리뷰 댓글을 달고, Claude Code 가 그 리뷰를 읽고 고칩니다. herdr 안에서 Claude Code 를 실행할 때만 동작하고, 그 밖에서는 아무 일도 하지 않습니다.
+Claude Code 가 PR 을 올리면 옆 pane 의 codex(Codex CLI)가 리뷰 댓글을 달고, Claude Code 가 그 리뷰를 읽고 고칩니다. 기본 환경인 herdr 안에서 Claude Code 를 실행할 때 동작합니다. herdr 밖에서는 아무 일도 하지 않습니다.
 
 | 파일 | 시점 | 하는 일 |
 |------|------|---------|
@@ -124,7 +134,7 @@ Claude Code 가 PR 을 올리면 옆 pane 의 codex(Codex CLI)가 리뷰 댓글�
 - 자동 검토가 거절해 codex 가 사람의 허락을 물으면 codex pane 에서 직접 승인해야 합니다. Claude Code 는 대신 승인하지 않고 알려 주기만 합니다.
 - git worktree 에는 `.claude/settings.local.json` 이 따라가지 않으므로, worktree 에서도 쓰려면 그 폴더에 같은 파일을 둡니다.
 
-### agy 스펙·플랜 문서 리뷰 (프로젝트별로 켬)
+### agy 스펙·플랜 문서 리뷰 (선택: agy 사용 시, 프로젝트별로 켬)
 
 Claude Code 가 쓴 스펙·구현 계획 문서를, 구현 명령을 받았을 때 agy(Antigravity CLI)가 한 번에 실제 코드와 대조해 리뷰합니다. 문서는 구현 전까지 계속 바뀌므로 쓸 때마다 리뷰하지 않습니다. PR 이 없으므로 결과는 GitHub 댓글이 아니라 파일로 남습니다. herdr 안에서만 동작합니다.
 
@@ -186,16 +196,16 @@ Claude Code 가 쓴 스펙·구현 계획 문서를, 구현 명령을 받았을 
 | `context7` | HTTP `https://mcp.context7.com/mcp` | `rules/context7.md` 가 씀. 키 없이 등록하므로 호출 한도를 늘리려면 직접 `Authorization` 헤더를 넣어 다시 등록 |
 | `serena` | `serena start-mcp-server --context claude-code --project-from-cwd` | `serena` 명령이 있을 때만 등록. 없으면 [oraios/serena](https://github.com/oraios/serena) 설치 후 다시 실행 |
 
-## Gemini CLI, Codex
+## Codex, agy
 
 `install.sh` 가 `rules/*.md` 를 한 파일로 묶어 각 도구의 전역 지침 파일로 내보냅니다. 도구 폴더가 있을 때만 만듭니다.
 
-| 도구 | 파일 |
-|------|------|
-| Gemini CLI | `~/.gemini/GEMINI.md` |
-| Codex | `~/.codex/AGENTS.md` |
+| 도구 | 파일 | 조건 |
+|------|------|------|
+| Codex | `~/.codex/AGENTS.md` | 기본 |
+| agy (Gemini CLI 도 같은 파일을 읽음) | `~/.gemini/GEMINI.md` | `--with-agy` |
 
-codex 와 agy 에는 훅도 일부 연결합니다(위 표 참고). 권한 설정과 스킬·플러그인은 Claude Code 에만 적용됩니다. 자세한 내용은 [SETUP.ko.md](SETUP.ko.md) 에 있습니다.
+codex 에는 훅도 일부 연결하고, `--with-agy` 면 agy 에도 연결합니다(위 표 참고). 권한 설정과 스킬·플러그인은 Claude Code 에만 적용됩니다. 자세한 내용은 [SETUP.ko.md](SETUP.ko.md) 에 있습니다.
 
 ## 설치 전에 알아 둘 것
 
@@ -212,7 +222,7 @@ git pull
 ./install.sh
 ```
 
-`rules/`, `hooks/`, 상태줄, 링크된 스킬은 `git pull` 만으로 Claude Code 에 반영됩니다. `settings.json`, 스킬 커밋, 플러그인 기준, 링크할 스킬·MCP 서버가 바뀌었을 때와 Gemini CLI·Codex 에 규칙을 반영할 때는 `./install.sh` 를 다시 실행해야 합니다.
+`rules/`, `hooks/`, 상태줄, 링크된 스킬은 `git pull` 만으로 Claude Code 에 반영됩니다. `settings.json`, 스킬 커밋, 플러그인 기준, 링크할 스킬·MCP 서버가 바뀌었을 때와 Codex(`--with-agy` 면 agy 도)에 규칙을 반영할 때는 `./install.sh` 를 다시 실행해야 합니다. agy 를 쓰면 다시 실행할 때도 `--with-agy` 를 붙입니다.
 
 ## 라이선스
 
