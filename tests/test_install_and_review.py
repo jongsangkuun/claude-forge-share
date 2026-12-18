@@ -27,15 +27,16 @@ class InstallTestBase(unittest.TestCase):
         self.repo = self.tmp / "repo"
         self.repo.mkdir()
         shutil.copy(REPO / "install.sh", self.repo / "install.sh")
-        shutil.copytree(REPO / "skills", self.repo / "skills")
+        for folder in ("skills", "rules", "agent-hooks"):
+            shutil.copytree(REPO / folder, self.repo / folder)
         self.home = self.tmp / "home"
         (self.home / ".claude").mkdir(parents=True)
         # 실행하는 사람의 CLAUDE_CONFIG_DIR 이 섞이지 않게 뺀다. 필요한 테스트에서만 넣는다.
         base = {k: v for k, v in os.environ.items() if k != "CLAUDE_CONFIG_DIR"}
         self.env = {**base, "HOME": str(self.home)}
 
-    def call(self, body, env=None):
-        return bash(f'source "{self.repo}/install.sh"; {body}', env or self.env, cwd=self.tmp)
+    def call(self, body, env=None, args=""):
+        return bash(f'source "{self.repo}/install.sh" {args}; {body}', env or self.env, cwd=self.tmp)
 
 
 class LinkSkillsTest(InstallTestBase):
@@ -59,6 +60,83 @@ class LinkSkillsTest(InstallTestBase):
             self.assertFalse(source.is_symlink(), f"{name} 원본이 링크로 바뀜")
             self.assertTrue((source / "SKILL.md").is_file(), f"{name} 원본이 사라짐")
         self.assertFalse((self.home / ".claude" / "backups").exists())
+
+
+class AgyOptionTest(InstallTestBase):
+    """기본은 Claude + Codex 만. agy 훅과 GEMINI.md 는 --with-agy 일 때만."""
+
+    def setUp(self):
+        super().setUp()
+        (self.home / ".codex").mkdir()
+        (self.home / ".gemini" / "antigravity-cli").mkdir(parents=True)
+        self.agy_hooks = self.home / ".gemini" / "config" / "hooks.json"
+        self.gemini_rules = self.home / ".gemini" / "GEMINI.md"
+
+    def install(self, args=""):
+        result = self.call("install_agent_hooks && export_agent_rules", args=args)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return result.stdout
+
+    def test_default_installs_codex_only(self):
+        out = self.install()
+        self.assertTrue((self.home / ".codex" / "hooks.json").is_file())
+        self.assertTrue((self.home / ".codex" / "AGENTS.md").is_file())
+        self.assertFalse(self.agy_hooks.exists())
+        self.assertFalse(self.gemini_rules.exists())
+        self.assertIn("--with-agy", out)
+
+    def test_with_agy_installs_agy_too(self):
+        self.install("--with-agy")
+        self.assertTrue((self.home / ".codex" / "hooks.json").is_file())
+        self.assertIn("claude-forge-share", json.loads(self.agy_hooks.read_text()))
+        self.assertTrue(self.gemini_rules.is_file())
+
+    def test_with_agy_without_agy_installed_skips(self):
+        shutil.rmtree(self.home / ".gemini")
+        out = self.install("--with-agy")
+        self.assertFalse(self.agy_hooks.exists())
+        self.assertIn("antigravity-cli 없음", out)
+
+    def test_rerun_without_flag_keeps_installed_agy_hooks(self):
+        self.install("--with-agy")
+        before = self.agy_hooks.read_text()
+        self.install()
+        self.assertEqual(self.agy_hooks.read_text(), before)
+
+    def test_remove_cleans_agy_without_flag(self):
+        self.install("--with-agy")
+        result = self.call("install_agent_hooks", args="--remove-agent-hooks")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn("claude-forge-share", json.loads(self.agy_hooks.read_text()))
+
+
+class BaseToolsTest(InstallTestBase):
+    """기본 환경은 herdr 안의 Claude Code + Codex. 없는 도구는 경고만 하고 설치는 계속한다."""
+
+    def path_with(self, *tools):
+        bin_dir = self.tmp / "bin"
+        bin_dir.mkdir(exist_ok=True)
+        for tool in tools:
+            fake = bin_dir / tool
+            fake.write_text("#!/bin/sh\nexit 0\n")
+            fake.chmod(0o755)
+        return {**self.env, "PATH": f"{bin_dir}:/usr/bin:/bin"}
+
+    def test_missing_base_tools_are_warned(self):
+        result = self.call("check_base_tools", env=self.path_with())
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for tool in ("herdr-core", "codex", "gh"):
+            self.assertIn(tool, result.stderr)
+        self.assertNotIn("agy", result.stderr)
+
+    def test_all_base_tools_present_is_quiet(self):
+        result = self.call("check_base_tools", env=self.path_with("herdr-core", "codex", "gh"))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stderr, "")
+
+    def test_with_agy_checks_agy(self):
+        result = self.call("check_base_tools", env=self.path_with("herdr-core", "codex", "gh"), args="--with-agy")
+        self.assertIn("agy", result.stderr)
 
 
 class McpServerTest(InstallTestBase):

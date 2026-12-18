@@ -2,14 +2,16 @@
 # Claude Code 글로벌 설정 설치.
 # ~/.claude 의 rules, hooks, cc-chips-custom 과 skills/ 아래 정해 둔 스킬을 이 저장소로 가는 링크로 바꾸고,
 # settings.json 은 이 저장소 내용을 ~/.claude/settings.json 에 합친다.
-# Gemini CLI, Codex 폴더가 있으면 rules 를 한 파일로 묶어 각 도구의 전역 지침 파일로 내보낸다.
-# codex, agy 폴더가 있으면 같은 훅을 각 도구의 hooks.json 에 합친다.
+# 기본 구성은 herdr 안에서 쓰는 Claude Code + Codex 다. agy(Antigravity CLI)는 --with-agy 로 켠다.
+# Codex 폴더가 있으면 rules 를 한 파일로 묶어 AGENTS.md 로 내보내고, 같은 훅을 hooks.json 에 합친다.
+# --with-agy 면 agy 에도 같은 훅을 합치고 rules 를 ~/.gemini/GEMINI.md 로 내보낸다.
 # 전역 git 설정에 키 검사 훅을 등록해 모든 저장소의 커밋을 검사한다.
 # 그 밖의 ~/.claude 내용(대화 기록, 프로젝트 메모리, 직접 만든 스킬·명령)은 건드리지 않는다.
 #
-# 사용법: ./install.sh [--links-only | --remove-agent-hooks]
+# 사용법: ./install.sh [--with-agy] [--links-only | --remove-agent-hooks]
+#   --with-agy    agy 훅과 GEMINI.md 도 연결한다. 빼고 다시 실행해도 이미 연결한 것은 그대로 둔다.
 #   --links-only  링크와 설정만 맞추고 스킬·플러그인·gitleaks 는 받지 않는다.
-#   --remove-agent-hooks  codex, agy 의 hooks.json 에서 이 저장소 훅만 지우고 끝낸다.
+#   --remove-agent-hooks  codex, agy 의 hooks.json 에서 이 저장소 훅만 지우고 끝낸다 (--with-agy 없이도 agy 포함).
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -21,6 +23,7 @@ LINK_ITEMS=(rules hooks cc-chips-custom)
 LINK_SKILLS=(review-flow context7-mcp)
 LINKS_ONLY=false
 REMOVE_AGENT_HOOKS=false
+WITH_AGY=false
 BUNDLE_MARKER="<!-- claude-forge-share 가 rules/ 를 묶어 만든 파일 -->"
 
 # 단독 스킬: 마켓플레이스에 없어 정해 둔 커밋을 그대로 받는다.
@@ -47,6 +50,7 @@ SECRET_HOOK_MIN_GIT="2.54"
 for arg in "$@"; do
     case "$arg" in
         --links-only) LINKS_ONLY=true ;;
+        --with-agy) WITH_AGY=true ;;
         --remove-agent-hooks) REMOVE_AGENT_HOOKS=true ;;
         *) echo "알 수 없는 옵션: $arg" >&2; exit 2 ;;
     esac
@@ -61,6 +65,20 @@ check_deps() {
         echo "먼저 설치해야 합니다: ${missing[*]}" >&2
         echo "  hooks 는 python3, 상태줄과 설정 병합은 jq 를 씁니다." >&2
         exit 1
+    fi
+}
+
+# 기본 환경(herdr 안의 Claude Code + Codex)에 필요한 도구가 없으면 알리기만 한다.
+# 없어도 규칙·훅 연결은 되지만 codex PR 리뷰(--with-agy 면 agy 문서 리뷰도)가 돌지 않는다.
+check_base_tools() {
+    local tools=(herdr-core codex gh) missing=() tool
+    [ "$WITH_AGY" = true ] && tools+=(agy)
+    for tool in "${tools[@]}"; do
+        command -v "$tool" >/dev/null || [ -x "$HOME/.local/bin/$tool" ] || missing+=("$tool")
+    done
+    if [ ${#missing[@]} -gt 0 ]; then
+        echo "  주의: 기본 환경 도구가 없습니다: ${missing[*]}" >&2
+        echo "        규칙·훅 연결은 계속하지만, 설치 전에는 리뷰 파이프라인이 돌지 않습니다." >&2
     fi
 }
 
@@ -248,10 +266,23 @@ install_agent_hooks() {
     else
         echo "  건너뜀: codex 훅 ($codex_dir 없음)"
     fi
-    if [ -d "$HOME/.gemini/antigravity-cli" ]; then
+    # 지울 때는 예전에 --with-agy 로 넣은 훅도 치우도록 플래그와 상관없이 agy 도 본다.
+    if [ "$WITH_AGY" = false ] && [ "$REMOVE_AGENT_HOOKS" = false ]; then
+        echo "  건너뜀: agy 훅 (쓰려면 ./install.sh --with-agy)"
+    elif [ -d "$HOME/.gemini/antigravity-cli" ]; then
         merge_agent_hooks agy "$HOME/.gemini/config/hooks.json" "$AGY_HOOKS_FILTER"
     else
         echo "  건너뜀: agy 훅 ($HOME/.gemini/antigravity-cli 없음)"
+    fi
+}
+
+# Codex 는 기본으로, agy 가 읽는 ~/.gemini/GEMINI.md 는 --with-agy 일 때만 내보낸다.
+export_agent_rules() {
+    export_rules "${CODEX_HOME:-$HOME/.codex}" AGENTS.md
+    if [ "$WITH_AGY" = true ]; then
+        export_rules "$HOME/.gemini" GEMINI.md
+    else
+        echo "  건너뜀: GEMINI.md (쓰려면 ./install.sh --with-agy)"
     fi
 }
 
@@ -453,12 +484,12 @@ main() {
         install_agent_hooks
         return 0
     fi
+    check_base_tools
     echo "설정을 연결합니다: $REPO_DIR → $CLAUDE_DIR"
     link_items
     link_skills
     merge_settings
-    export_rules "$HOME/.gemini" GEMINI.md
-    export_rules "${CODEX_HOME:-$HOME/.codex}" AGENTS.md
+    export_agent_rules
     install_agent_hooks
 
     if ! verify; then
