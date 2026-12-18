@@ -118,7 +118,7 @@ PR 본문은 아래 템플릿의 섹션과 순서를 그대로 쓴다. 저장소
 ```bash
 # From existing local project
 cd ~/my-new-project
-git init && git add . && git commit -m "init: system files"
+git init && git add . && git commit -m "chore: 초기 프로젝트 파일 추가"
 gh repo create your-org/my-new-project --private --source=. --push
 
 # Create empty repo first
