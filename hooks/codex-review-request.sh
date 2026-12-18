@@ -45,6 +45,8 @@ else
     input=$(cat)
     command=$(jq -r '.tool_input.command // ""' <<<"$input" 2>/dev/null)
     grep -Eq '(^|[^[:alnum:]_-])gh[[:space:]]+pr[[:space:]]+create' <<<"$command" || exit 0
+    # --help·--web 는 PR 을 만들지 않는다. 같은 명령의 다른 출력에 섞인 주소로 요청하지 않도록 건너뛴다.
+    grep -Eq '(^|[[:space:]])(--help|-h|--web|-w)([[:space:]=]|$)' <<<"$command" && exit 0
     # gh 는 PR 을 만들면 주소만 한 줄로 stdout 에 찍는다. 뒤에 다른 명령의 출력이 붙을 수 있으므로
     # 마지막 줄이 아니라 "주소만 있는 줄"을 찾는다. (--help·--web, 문장 속에 섞인 주소는 건너뜀)
     urls=$(jq -r '.tool_response | if type == "object" then (.stdout // "") else tostring end' <<<"$input" 2>/dev/null \

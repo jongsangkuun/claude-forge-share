@@ -1,0 +1,137 @@
+"""install.sh 스킬 링크·MCP 등록과 codex 리뷰 요청 훅 테스트. 실행: python3 -m unittest discover tests
+
+install.sh 는 저장소 사본에서 돌린다. 원본에서 돌리면 실패할 때 저장소 파일이 옮겨질 수 있다.
+"""
+import json
+import os
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+PR_URL = "https://github.com/a/b/pull/7"
+
+
+def bash(script, env, cwd=None):
+    return subprocess.run(["bash", "-c", script], capture_output=True, text=True,
+                          env=env, cwd=cwd, timeout=60)
+
+
+class InstallTestBase(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = Path(tmp.name)
+        self.repo = self.tmp / "repo"
+        self.repo.mkdir()
+        shutil.copy(REPO / "install.sh", self.repo / "install.sh")
+        shutil.copytree(REPO / "skills", self.repo / "skills")
+        self.home = self.tmp / "home"
+        (self.home / ".claude").mkdir(parents=True)
+        self.env = {**os.environ, "HOME": str(self.home)}
+
+    def call(self, body, env=None):
+        return bash(f'source "{self.repo}/install.sh"; {body}', env or self.env, cwd=self.tmp)
+
+
+class LinkSkillsTest(InstallTestBase):
+    def test_links_each_skill_and_keeps_own_skills(self):
+        own = self.home / ".claude" / "skills" / "my-own"
+        own.mkdir(parents=True)
+        result = self.call("link_skills")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for name in ("review-flow", "context7-mcp"):
+            link = self.home / ".claude" / "skills" / name
+            self.assertTrue(link.is_symlink())
+            self.assertTrue((link / "SKILL.md").is_file())
+        self.assertTrue(own.is_dir())
+
+    def test_skills_folder_already_linked_to_repo_keeps_sources(self):
+        (self.home / ".claude" / "skills").symlink_to(self.repo / "skills")
+        result = self.call("link_skills")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for name in ("review-flow", "context7-mcp"):
+            source = self.repo / "skills" / name
+            self.assertFalse(source.is_symlink(), f"{name} 원본이 링크로 바뀜")
+            self.assertTrue((source / "SKILL.md").is_file(), f"{name} 원본이 사라짐")
+        self.assertFalse((self.home / ".claude" / "backups").exists())
+
+
+class McpServerTest(InstallTestBase):
+    def setUp(self):
+        super().setUp()
+        bin_dir = self.tmp / "bin"
+        bin_dir.mkdir()
+        self.log = self.tmp / "claude.log"
+        fake = bin_dir / "claude"
+        fake.write_text(f'#!/bin/bash\necho "$*" >> "{self.log}"\nexit 0\n')
+        fake.chmod(0o755)
+        self.env = {**self.env, "PATH": f"{bin_dir}:/usr/bin:/bin"}
+
+    def write_config(self, config):
+        (self.home / ".claude.json").write_text(json.dumps(config))
+
+    def added(self):
+        lines = self.log.read_text().splitlines() if self.log.exists() else []
+        return [line for line in lines if line.startswith("mcp add")]
+
+    def test_user_scope_server_is_left_alone(self):
+        self.write_config({"mcpServers": {"context7": {"type": "http", "url": "x"}}})
+        result = self.call("add_mcp_server context7 --transport http x")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.added(), [])
+
+    def test_project_only_server_still_registers_user_scope(self):
+        self.write_config({"projects": {"/p": {"mcpServers": {"context7": {"type": "http", "url": "x"}}}}})
+        result = self.call("add_mcp_server context7 --transport http x")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.added(), ["mcp add -s user context7 --transport http x"])
+
+    def test_missing_config_registers(self):
+        result = self.call("add_mcp_server context7 --transport http x")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(len(self.added()), 1)
+
+
+class CodexReviewRequestTest(unittest.TestCase):
+    """리뷰를 요청할 주소를 찾으면 stdout 에 지시가 나온다. pane 과 herdr 는 가짜로 둔다."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        hooks = Path(tmp.name) / "hooks"
+        hooks.mkdir()
+        shutil.copy(REPO / "hooks" / "codex-review-request.sh", hooks)
+        shutil.copy(REPO / "hooks" / "codex-review-prompt.md", hooks)
+        pane = hooks / "codex-review-pane.sh"
+        pane.write_text("#!/bin/bash\necho t9\n")
+        pane.chmod(0o755)
+        self.hook = hooks / "codex-review-request.sh"
+        self.env = {**os.environ, "HC_TERMINAL_ID": "t1", "HC_BIN": "/bin/echo",
+                    "CODEX_REVIEW_DRY_RUN": "1", "CLAUDE_PROJECT_DIR": tmp.name}
+
+    def requested(self, command, stdout):
+        payload = {"tool_input": {"command": command}, "tool_response": {"stdout": stdout}}
+        result = subprocess.run([str(self.hook)], input=json.dumps(payload), capture_output=True,
+                                text=True, env=self.env, timeout=30)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return PR_URL in result.stdout
+
+    def test_url_line_followed_by_other_output(self):
+        self.assertTrue(self.requested("gh pr create -t x && echo done", f"{PR_URL}\ndone\n"))
+
+    def test_url_inside_sentence_is_ignored(self):
+        self.assertFalse(self.requested("gh pr create", f"see {PR_URL} now\n"))
+
+    def test_help_does_not_request_review_of_other_pr(self):
+        command = "gh pr view 7 --json url -q .url && gh pr create --help"
+        self.assertFalse(self.requested(command, f"{PR_URL}\nCreate a pull request\n"))
+
+    def test_web_does_not_request_review(self):
+        self.assertFalse(self.requested("gh pr create --web", f"{PR_URL}\n"))
+
+
+if __name__ == "__main__":
+    unittest.main()

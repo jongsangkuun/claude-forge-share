@@ -12,7 +12,7 @@
 #   --remove-agent-hooks  codex, agy 의 hooks.json 에서 이 저장소 훅만 지우고 끝낸다.
 set -euo pipefail
 
-REPO_DIR="$(cd "$(dirname "$0")" && pwd)"
+REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CLAUDE_DIR="$HOME/.claude"
 BACKUP_DIR="$CLAUDE_DIR/backups/claude-forge-share-$(date +%Y%m%d_%H%M%S)"
 LINK_ITEMS=(rules hooks cc-chips-custom)
@@ -103,7 +103,8 @@ link_skills() {
             echo "저장소에 스킬 $name 이 없습니다: $src" >&2
             exit 1
         fi
-        if [ -L "$dst" ] && [ "$(readlink "$dst")" = "$src" ]; then
+        # skills 폴더째 저장소로 링크돼 있으면 dst 가 곧 원본이다. 백업하면 원본이 옮겨진다.
+        if [ "$src" -ef "$dst" ]; then
             echo "  그대로 둠: skills/$name"
             continue
         fi
@@ -407,11 +408,12 @@ install_plugins() {
     done
 }
 
-# 등록 명령을 받아, 같은 이름이 없을 때만 실행한다.
+# 사용자 범위에 같은 이름이 없을 때만 등록한다.
+# claude mcp get 은 프로젝트 범위 등록도 찾으므로 사용자 범위가 저장되는 ~/.claude.json 의 mcpServers 를 본다.
 add_mcp_server() {
     local name="$1"
     shift
-    if claude mcp get "$name" >/dev/null 2>&1; then
+    if jq -e --arg n "$name" '.mcpServers[$n] != null' "$HOME/.claude.json" >/dev/null 2>&1; then
         echo "  그대로 둠: MCP $name"
     elif claude mcp add -s user "$name" "$@" >/dev/null; then
         echo "  등록: MCP $name"
@@ -477,4 +479,7 @@ main() {
     echo "끝났습니다. 새 터미널에서 claude 를 실행하세요."
 }
 
-main
+# 테스트가 함수만 불러 쓸 수 있도록 직접 실행할 때만 main 을 돈다.
+if [ "${BASH_SOURCE[0]}" = "$0" ]; then
+    main "$@"
+fi
