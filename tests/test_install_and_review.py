@@ -120,7 +120,10 @@ class AgyOptionTest(InstallTestBase):
 
 
 class BaseToolsTest(InstallTestBase):
-    """기본 환경은 herdr 안의 Claude Code + Codex. 없는 도구는 경고만 하고 설치는 계속한다."""
+    """기본 환경은 herdr 안의 Claude Code + Codex. 없는 도구는 경고만 하고 설치는 계속한다.
+
+    /usr/bin/gh 처럼 시스템에 깔린 도구가 섞이지 않도록 점검하는 동안만 PATH 를 임시 폴더로 한정한다.
+    """
 
     def path_with(self, *tools):
         bin_dir = self.tmp / "bin"
@@ -130,6 +133,9 @@ class BaseToolsTest(InstallTestBase):
             fake.write_text("#!/bin/sh\nexit 0\n")
             fake.chmod(0o755)
         return {**self.env, "PATH": f"{bin_dir}:/usr/bin:/bin"}
+
+    def check(self, env, args=""):
+        return self.call(f'PATH="{self.tmp / "bin"}"; check_base_tools', env=env, args=args)
 
     def local_bin(self, *tools):
         bin_dir = self.home / ".local" / "bin"
@@ -141,20 +147,20 @@ class BaseToolsTest(InstallTestBase):
         return bin_dir
 
     def test_missing_base_tools_are_warned(self):
-        result = self.call("check_base_tools", env=self.path_with())
+        result = self.check(env=self.path_with())
         self.assertEqual(result.returncode, 0, result.stderr)
         for tool in ("herdr-core", "herdr-app", "codex", "gh"):
             self.assertIn(tool, result.stderr)
         self.assertNotIn("agy", result.stderr)
 
     def test_all_base_tools_present_is_quiet(self):
-        result = self.call("check_base_tools", env=self.path_with("herdr-core", "herdr-app", "codex", "gh"))
+        result = self.check(env=self.path_with("herdr-core", "herdr-app", "codex", "gh"))
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stderr, "")
 
     def test_herdr_in_local_bin_counts_like_the_hooks(self):
         self.local_bin("herdr-core", "herdr-app")
-        result = self.call("check_base_tools", env=self.path_with("codex", "gh"))
+        result = self.check(env=self.path_with("codex", "gh"))
         self.assertEqual(result.stderr, "")
 
     def test_herdr_env_overrides_count(self):
@@ -164,16 +170,16 @@ class BaseToolsTest(InstallTestBase):
             (bin_dir / tool).write_text("#!/bin/sh\nexit 0\n")
             (bin_dir / tool).chmod(0o755)
         env = {**fake, "HC_BIN": str(bin_dir / "hc"), "HERDR_APP_BIN": str(bin_dir / "app")}
-        self.assertEqual(self.call("check_base_tools", env=env).stderr, "")
+        self.assertEqual(self.check(env=env).stderr, "")
 
     def test_codex_only_in_local_bin_is_warned(self):
         self.local_bin("codex")
-        result = self.call("check_base_tools", env=self.path_with("herdr-core", "herdr-app", "gh"))
+        result = self.check(env=self.path_with("herdr-core", "herdr-app", "gh"))
         self.assertIn("codex", result.stderr)
 
     def test_with_agy_checks_agy(self):
         env = self.path_with("herdr-core", "herdr-app", "codex", "gh")
-        result = self.call("check_base_tools", env=env, args="--with-agy")
+        result = self.check(env=env, args="--with-agy")
         self.assertIn("agy", result.stderr)
 
 
