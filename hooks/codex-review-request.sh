@@ -45,10 +45,16 @@ else
     input=$(cat)
     command=$(jq -r '.tool_input.command // ""' <<<"$input" 2>/dev/null)
     grep -Eq '(^|[^[:alnum:]_-])gh[[:space:]]+pr[[:space:]]+create' <<<"$command" || exit 0
-    # gh 는 PR 을 만들면 주소를 stdout 마지막 줄에 찍는다. 마지막 줄이 주소 하나일 때만 요청한다.
-    # (--help·--web, 명령 문자열에 글자만 들어 있는 경우, 출력 중간에 주소가 섞인 경우는 건너뜀)
-    url=$(jq -r '.tool_response | if type == "object" then (.stdout // "") else tostring end' <<<"$input" 2>/dev/null \
-        | sed -e 's/[[:space:]]*$//' -e '/^$/d' | tail -1 | grep -Ex "$PR_URL_RE")
+    # gh 는 PR 을 만들면 주소만 한 줄로 stdout 에 찍는다. 뒤에 다른 명령의 출력이 붙을 수 있으므로
+    # 마지막 줄이 아니라 "주소만 있는 줄"을 찾는다. (--help·--web, 문장 속에 섞인 주소는 건너뜀)
+    urls=$(jq -r '.tool_response | if type == "object" then (.stdout // "") else tostring end' <<<"$input" 2>/dev/null \
+        | sed -e 's/[[:space:]]*$//' | grep -Ex "$PR_URL_RE" | sort -u)
+    # 서로 다른 PR 주소가 여럿이면 어느 것이 새 PR 인지 알 수 없다. 조용히 넘기지 않고 알린다.
+    if [ "$(grep -c . <<<"$urls")" -gt 1 ]; then
+        emit "gh pr create 출력에 PR 주소가 여러 개라 codex 리뷰를 요청하지 않았다. 새로 만든 PR 마다 ~/.claude/hooks/codex-review-request.sh <PR 주소> 를 실행한다."
+        exit 0
+    fi
+    url=$urls
 fi
 [ -n "${url:-}" ] || exit 0
 
