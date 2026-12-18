@@ -111,7 +111,13 @@ claude mcp remove -s user <이름>
 # 스킬 백업이 있었다면 먼저 제자리로 (아래 일괄 이동은 skills 밖에 풀어 놓습니다)
 mv backups/claude-forge-share-<날짜>/skills-review-flow skills/review-flow
 mv backups/claude-forge-share-<날짜>/skills-context7-mcp skills/context7-mcp
-rm -f ~/.gemini/GEMINI.md ~/.codex/AGENTS.md   # 내보낸 지침 파일
+# 내보낸 지침 파일: 이 저장소가 만든 파일(첫 줄이 표식)만 지웁니다. 직접 쓰던 파일은 남습니다
+for f in "${CODEX_HOME:-$HOME/.codex}/AGENTS.md" ~/.gemini/GEMINI.md; do
+  head -n 1 "$f" 2>/dev/null | grep -qx '<!-- claude-forge-share 가 rules/ 를 묶어 만든 파일 -->' && rm "$f"
+done
+# 설치 때 백업한 지침 파일이 있으면 제자리로 (아래 일괄 이동은 ~/.claude 에 풀어 놓습니다)
+mv backups/claude-forge-share-<날짜>/codex-AGENTS.md "${CODEX_HOME:-$HOME/.codex}/AGENTS.md"
+mv backups/claude-forge-share-<날짜>/gemini-GEMINI.md ~/.gemini/GEMINI.md
 # 백업이 있었다면 (settings.json 은 백업본으로 덮어씁니다)
 mv -f backups/claude-forge-share-<날짜>/* .
 ```

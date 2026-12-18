@@ -80,7 +80,8 @@ macOS 와 Linux 에서 동작하고, Windows 는 WSL 에서 설치합니다.
 
 - **codex 는 승인이 필요합니다.** 설치한 뒤 codex 의 `/hooks` 에서 새 훅을 한 번 승인해야 실행됩니다.
 - 연결할 훅은 `agent-hooks/codex.json`, `agent-hooks/agy.json` 에서 바꾸고 `./install.sh` 를 다시 실행합니다. agy 를 쓰면 `--with-agy` 를 붙입니다.
-- `--with-agy` 없이 다시 실행해도 이미 연결한 agy 훅은 그대로 둡니다. 지우려면 `./install.sh --remove-agent-hooks` 를 씁니다.
+- `--with-agy` 없이 다시 실행해도 이미 연결한 agy 훅은 그대로 둡니다.
+- `./install.sh --remove-agent-hooks` 는 codex 와 agy **둘 다**에서 이 저장소 훅을 지웁니다. agy 만 끄려면 이 명령을 실행한 뒤 `./install.sh` 를 `--with-agy` 없이 다시 실행해 codex 훅을 다시 연결합니다 (codex 의 `/hooks` 에서 다시 승인).
 - 테스트: `python3 -m unittest discover tests`
 
 ### 커밋 전 키 검사 (모든 저장소)
