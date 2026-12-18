@@ -54,15 +54,19 @@ else
     # 같은 명령의 다른 출력에 섞인 주소로 요청하지 않도록 건너뛴다. (0: 요청, 1: 건너뜀, 2: 해석 못 함)
     python3 - "$command" <<'PY'
 import re, shlex, sys
+# 줄 연속(\ + 줄바꿈)은 한 명령이다. 남은 줄바꿈은 따옴표 밖이면 명령을 끝낸다.
+SEPARATORS = "();<>|&\n"
 try:
-    lexer = shlex.shlex(sys.argv[1], posix=True, punctuation_chars=True)
+    lexer = shlex.shlex(sys.argv[1].replace("\\\n", " "), posix=True, punctuation_chars=SEPARATORS)
+    lexer.whitespace = " \t\r"
     lexer.whitespace_split = True
+    lexer.commenters = ""
     tokens = list(lexer)
 except ValueError:
     sys.exit(2)
 segments = [[]]
 for token in tokens:
-    if token and all(c in "();<>|&" for c in token):
+    if token and all(c in SEPARATORS for c in token):
         segments.append([])
     else:
         segments[-1].append(token)

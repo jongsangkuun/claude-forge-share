@@ -30,7 +30,9 @@ class InstallTestBase(unittest.TestCase):
         shutil.copytree(REPO / "skills", self.repo / "skills")
         self.home = self.tmp / "home"
         (self.home / ".claude").mkdir(parents=True)
-        self.env = {**os.environ, "HOME": str(self.home)}
+        # 실행하는 사람의 CLAUDE_CONFIG_DIR 이 섞이지 않게 뺀다. 필요한 테스트에서만 넣는다.
+        base = {k: v for k, v in os.environ.items() if k != "CLAUDE_CONFIG_DIR"}
+        self.env = {**base, "HOME": str(self.home)}
 
     def call(self, body, env=None):
         return bash(f'source "{self.repo}/install.sh"; {body}', env or self.env, cwd=self.tmp)
@@ -167,6 +169,16 @@ class CodexReviewRequestTest(unittest.TestCase):
         result = subprocess.run([str(self.hook)], input=json.dumps(payload), capture_output=True,
                                 text=True, env=self.env, timeout=30)
         self.assertEqual(result.stdout, "")
+
+    def test_newline_separated_commands_request_review(self):
+        self.assertTrue(self.requested("git push -u origin HEAD\ngh pr create --fill", f"{PR_URL}\n"))
+
+    def test_line_continuation_keeps_one_command(self):
+        self.assertTrue(self.requested("gh pr create \\\n  --fill", f"{PR_URL}\n"))
+        self.assertFalse(self.requested("gh pr create \\\n  --web", f"{PR_URL}\n"))
+
+    def test_newline_inside_quoted_body_is_not_a_separator(self):
+        self.assertTrue(self.requested('gh pr create -t t -b "line1\n--help\nline3"', f"{PR_URL}\n"))
 
     def test_web_does_not_request_review(self):
         self.assertFalse(self.requested("gh pr create --web", f"{PR_URL}\n"))
