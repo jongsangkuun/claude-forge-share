@@ -25,6 +25,8 @@ command -v codex >/dev/null 2>&1 || exit 0
 command -v jq >/dev/null 2>&1 || exit 0
 
 STATE_FILE="$STATE_DIR/$SELF"
+CWD_FILE="$STATE_DIR/$SELF.cwd"
+PROJECT_DIR="${CLAUDE_PROJECT_DIR:-$PWD}"
 
 is_live_codex() {
     "$HC" get "$1" --json 2>/dev/null \
@@ -47,7 +49,10 @@ report() {
 
 if [ -f "$STATE_FILE" ]; then
     existing=$(cat "$STATE_FILE" 2>/dev/null)
-    if [ -n "$existing" ] && is_live_codex "$existing"; then
+    saved_dir=$(cat "$CWD_FILE" 2>/dev/null)
+    # 같은 프로젝트에서 띄운 pane 이 아직 살아 있을 때만 다시 쓴다. 같은 herdr 터미널에서
+    # 프로젝트를 바꿔 새 세션을 열면, 옛 작업 경로·대화가 남은 codex 로 리뷰가 가지 않도록 새로 띄운다.
+    if [ -n "$existing" ] && [ "$saved_dir" = "$PROJECT_DIR" ] && is_live_codex "$existing"; then
         report "$existing"
         exit 0
     fi
@@ -60,12 +65,13 @@ pane=$("$APP" ls 2>/dev/null \
 [ -n "$pane" ] || exit 0
 
 # 승인 요청은 자동 검토로 넘기고(--approve-for-me), 작업 폴더는 이 프로젝트로 고정한다
-argv=$(jq -cn --arg d "${CLAUDE_PROJECT_DIR:-$PWD}" '["codex", "--approve-for-me", "--cd", $d]')
+argv=$(jq -cn --arg d "$PROJECT_DIR" '["codex", "--approve-for-me", "--cd", $d]')
 created=$("$APP" do pane.split --direction right --pane "$pane" --argv "$argv" 2>/dev/null \
     | jq -r '.terminal // empty' 2>/dev/null)
 [ -n "$created" ] || exit 0
 
 mkdir -p "$STATE_DIR" && printf '%s\n' "$created" > "$STATE_FILE"
+printf '%s\n' "$PROJECT_DIR" > "$CWD_FILE"
 # 입력 포커스를 Claude Code pane 으로 되돌린다
 "$APP" do pane.focus --terminal "$SELF" >/dev/null 2>&1 || true
 
