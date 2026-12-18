@@ -70,11 +70,20 @@ check_deps() {
 
 # 기본 환경(herdr 안의 Claude Code + Codex)에 필요한 도구가 없으면 알리기만 한다.
 # 없어도 규칙·훅 연결은 되지만 codex PR 리뷰(--with-agy 면 agy 문서 리뷰도)가 돌지 않는다.
+# 훅(codex-review-pane.sh)과 같은 기준으로 찾는다: herdr 는 HC_BIN·HERDR_APP_BIN, PATH, ~/.local/bin 순서,
+# codex·gh·agy 는 훅이 PATH 에서 부르므로 PATH 에서만.
 check_base_tools() {
-    local tools=(herdr-core codex gh) missing=() tool
-    [ "$WITH_AGY" = true ] && tools+=(agy)
-    for tool in "${tools[@]}"; do
-        command -v "$tool" >/dev/null || [ -x "$HOME/.local/bin/$tool" ] || missing+=("$tool")
+    local missing=() tool path
+    for tool in herdr-core herdr-app; do
+        path="$(command -v "$tool" 2>/dev/null || echo "$HOME/.local/bin/$tool")"
+        [ "$tool" = herdr-core ] && path="${HC_BIN:-$path}"
+        [ "$tool" = herdr-app ] && path="${HERDR_APP_BIN:-$path}"
+        [ -x "$path" ] || missing+=("$tool")
+    done
+    local path_tools=(codex gh)
+    [ "$WITH_AGY" = true ] && path_tools+=(agy)
+    for tool in "${path_tools[@]}"; do
+        command -v "$tool" >/dev/null || missing+=("$tool")
     done
     if [ ${#missing[@]} -gt 0 ]; then
         echo "  주의: 기본 환경 도구가 없습니다: ${missing[*]}" >&2
@@ -266,8 +275,11 @@ install_agent_hooks() {
     else
         echo "  건너뜀: codex 훅 ($codex_dir 없음)"
     fi
-    # 지울 때는 예전에 --with-agy 로 넣은 훅도 치우도록 플래그와 상관없이 agy 도 본다.
-    if [ "$WITH_AGY" = false ] && [ "$REMOVE_AGENT_HOOKS" = false ]; then
+    # 지울 때는 예전에 --with-agy 로 넣은 훅도 치우도록 플래그·agy 폴더와 상관없이 설정 파일을 본다.
+    # 파일이 없으면 merge_agent_hooks 가 건너뛴다.
+    if [ "$REMOVE_AGENT_HOOKS" = true ]; then
+        merge_agent_hooks agy "$HOME/.gemini/config/hooks.json" "$AGY_HOOKS_FILTER"
+    elif [ "$WITH_AGY" = false ]; then
         echo "  건너뜀: agy 훅 (쓰려면 ./install.sh --with-agy)"
     elif [ -d "$HOME/.gemini/antigravity-cli" ]; then
         merge_agent_hooks agy "$HOME/.gemini/config/hooks.json" "$AGY_HOOKS_FILTER"

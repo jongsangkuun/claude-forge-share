@@ -31,9 +31,11 @@ class InstallTestBase(unittest.TestCase):
             shutil.copytree(REPO / folder, self.repo / folder)
         self.home = self.tmp / "home"
         (self.home / ".claude").mkdir(parents=True)
-        # 실행하는 사람의 CLAUDE_CONFIG_DIR 이 섞이지 않게 뺀다. 필요한 테스트에서만 넣는다.
-        base = {k: v for k, v in os.environ.items() if k != "CLAUDE_CONFIG_DIR"}
-        self.env = {**base, "HOME": str(self.home)}
+        # 실행하는 사람의 설정 위치·도구 경로가 섞이지 않게 뺀다. 필요한 테스트에서만 넣는다.
+        # CODEX_HOME 이 남아 있으면 HOME 을 바꿔도 실제 codex 설정을 덮어쓴다.
+        outside = {"CLAUDE_CONFIG_DIR", "CODEX_HOME", "HC_BIN", "HERDR_APP_BIN"}
+        base = {k: v for k, v in os.environ.items() if k not in outside}
+        self.env = {**base, "HOME": str(self.home), "CODEX_HOME": str(self.home / ".codex")}
 
     def call(self, body, env=None, args=""):
         return bash(f'source "{self.repo}/install.sh" {args}; {body}', env or self.env, cwd=self.tmp)
@@ -103,6 +105,13 @@ class AgyOptionTest(InstallTestBase):
         self.install()
         self.assertEqual(self.agy_hooks.read_text(), before)
 
+    def test_remove_cleans_agy_even_if_agy_folder_is_gone(self):
+        self.install("--with-agy")
+        shutil.rmtree(self.home / ".gemini" / "antigravity-cli")
+        result = self.call("install_agent_hooks", args="--remove-agent-hooks")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn("claude-forge-share", json.loads(self.agy_hooks.read_text()))
+
     def test_remove_cleans_agy_without_flag(self):
         self.install("--with-agy")
         result = self.call("install_agent_hooks", args="--remove-agent-hooks")
@@ -122,20 +131,49 @@ class BaseToolsTest(InstallTestBase):
             fake.chmod(0o755)
         return {**self.env, "PATH": f"{bin_dir}:/usr/bin:/bin"}
 
+    def local_bin(self, *tools):
+        bin_dir = self.home / ".local" / "bin"
+        bin_dir.mkdir(parents=True, exist_ok=True)
+        for tool in tools:
+            fake = bin_dir / tool
+            fake.write_text("#!/bin/sh\nexit 0\n")
+            fake.chmod(0o755)
+        return bin_dir
+
     def test_missing_base_tools_are_warned(self):
         result = self.call("check_base_tools", env=self.path_with())
         self.assertEqual(result.returncode, 0, result.stderr)
-        for tool in ("herdr-core", "codex", "gh"):
+        for tool in ("herdr-core", "herdr-app", "codex", "gh"):
             self.assertIn(tool, result.stderr)
         self.assertNotIn("agy", result.stderr)
 
     def test_all_base_tools_present_is_quiet(self):
-        result = self.call("check_base_tools", env=self.path_with("herdr-core", "codex", "gh"))
+        result = self.call("check_base_tools", env=self.path_with("herdr-core", "herdr-app", "codex", "gh"))
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stderr, "")
 
+    def test_herdr_in_local_bin_counts_like_the_hooks(self):
+        self.local_bin("herdr-core", "herdr-app")
+        result = self.call("check_base_tools", env=self.path_with("codex", "gh"))
+        self.assertEqual(result.stderr, "")
+
+    def test_herdr_env_overrides_count(self):
+        fake = self.path_with("codex", "gh")
+        bin_dir = self.tmp / "bin"
+        for tool in ("hc", "app"):
+            (bin_dir / tool).write_text("#!/bin/sh\nexit 0\n")
+            (bin_dir / tool).chmod(0o755)
+        env = {**fake, "HC_BIN": str(bin_dir / "hc"), "HERDR_APP_BIN": str(bin_dir / "app")}
+        self.assertEqual(self.call("check_base_tools", env=env).stderr, "")
+
+    def test_codex_only_in_local_bin_is_warned(self):
+        self.local_bin("codex")
+        result = self.call("check_base_tools", env=self.path_with("herdr-core", "herdr-app", "gh"))
+        self.assertIn("codex", result.stderr)
+
     def test_with_agy_checks_agy(self):
-        result = self.call("check_base_tools", env=self.path_with("herdr-core", "codex", "gh"), args="--with-agy")
+        env = self.path_with("herdr-core", "herdr-app", "codex", "gh")
+        result = self.call("check_base_tools", env=env, args="--with-agy")
         self.assertIn("agy", result.stderr)
 
 
