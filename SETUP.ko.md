@@ -116,8 +116,14 @@ for f in "${CODEX_HOME:-$HOME/.codex}/AGENTS.md" ~/.gemini/GEMINI.md; do
   head -n 1 "$f" 2>/dev/null | grep -qx '<!-- claude-forge-share 가 rules/ 를 묶어 만든 파일 -->' && rm "$f"
 done
 # 설치 때 백업한 지침 파일이 있으면 제자리로 (아래 일괄 이동은 ~/.claude 에 풀어 놓습니다)
-mv backups/claude-forge-share-<날짜>/codex-AGENTS.md "${CODEX_HOME:-$HOME/.codex}/AGENTS.md"
-mv backups/claude-forge-share-<날짜>/gemini-GEMINI.md ~/.gemini/GEMINI.md
+# 백업 이름은 install.sh 와 같이 "폴더 이름(앞의 점 뺌)-파일 이름" 입니다. 설치 뒤 새로 쓴 파일이 있으면 덮어쓰지 않습니다
+B=backups/claude-forge-share-<날짜>
+codex_dir="${CODEX_HOME:-$HOME/.codex}"; codex_name="$(basename "$codex_dir")"
+for pair in "$B/${codex_name#.}-AGENTS.md|$codex_dir/AGENTS.md" "$B/gemini-GEMINI.md|$HOME/.gemini/GEMINI.md"; do
+  src="${pair%%|*}" dst="${pair#*|}"
+  [ -f "$src" ] || continue
+  if [ -e "$dst" ] || [ -L "$dst" ]; then echo "건너뜀: $dst 가 있습니다. $src 와 직접 비교하세요"; else mv "$src" "$dst"; fi
+done
 # 백업이 있었다면 (settings.json 은 백업본으로 덮어씁니다)
 mv -f backups/claude-forge-share-<날짜>/* .
 ```
