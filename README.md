@@ -36,7 +36,7 @@ Claude Code, `git`, `python3`, `jq` 가 먼저 설치돼 있어야 합니다. ma
 | 파일 | 내용 |
 |------|------|
 | `golden-principles.md` | 핵심 원칙 12개 — 불변성, 테스트 먼저, 설계 없이 코딩 금지, 요청한 부분만 수정 등 |
-| `interaction.md` | 가정을 먼저 밝히기, 결론 먼저, 비유로 설명, `WebFetch` 금지 |
+| `interaction.md` | 한국어로 답변, 가정을 먼저 밝히기, 결론 먼저, 비유로 설명, `WebFetch` 금지 |
 | `verification.md` | 실행 결과 없이 완료를 말하지 않기 |
 | `coding-style.md` | 불변성, 작은 파일·함수, 오류 처리, 입력 검증 |
 | `git-workflow-v2.md` | 한국어 커밋 메시지 규칙, PR 작성 절차 |
