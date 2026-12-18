@@ -70,6 +70,16 @@
             "command": "~/.claude/hooks/code-quality-reminder.sh"
           }
         ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/codex-review-request.sh",
+            "timeout": 120
+          }
+        ]
       }
     ],
     "PreToolUse": [
@@ -106,6 +116,17 @@
             "type": "command",
             "command": "~/.claude/hooks/task-completed.sh",
             "timeout": 10000
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/codex-review-pane.sh",
+            "timeout": 15
           }
         ]
       }
