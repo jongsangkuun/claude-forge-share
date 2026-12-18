@@ -1,5 +1,9 @@
 # Interaction Rules
 
+## Respond in Korean
+
+All user-facing replies are written in Korean: questions, progress updates, summaries, and AskUserQuestion text. Keep code, commands, file paths, and identifiers as they are.
+
 ## State Assumptions Before Coding (CRITICAL)
 
 Before implementing ambiguous requirements, **surface assumptions and ask** rather than guessing silently.
