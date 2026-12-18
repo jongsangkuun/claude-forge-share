@@ -89,6 +89,23 @@ class McpServerTest(InstallTestBase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.added(), ["mcp add -s user context7 --transport http x"])
 
+    def test_config_dir_is_used_for_lookup(self):
+        work = self.home / "work"
+        work.mkdir()
+        (work / ".claude.json").write_text(json.dumps({"mcpServers": {"context7": {"type": "http", "url": "x"}}}))
+        env = {**self.env, "CLAUDE_CONFIG_DIR": str(work)}
+        result = self.call("add_mcp_server context7 --transport http x", env)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.added(), [])
+
+    def test_default_config_ignored_when_config_dir_is_set(self):
+        self.write_config({"mcpServers": {"context7": {"type": "http", "url": "x"}}})
+        (self.home / "work").mkdir()
+        env = {**self.env, "CLAUDE_CONFIG_DIR": str(self.home / "work")}
+        result = self.call("add_mcp_server context7 --transport http x", env)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(len(self.added()), 1)
+
     def test_missing_config_registers(self):
         result = self.call("add_mcp_server context7 --transport http x")
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -128,6 +145,28 @@ class CodexReviewRequestTest(unittest.TestCase):
     def test_help_does_not_request_review_of_other_pr(self):
         command = "gh pr view 7 --json url -q .url && gh pr create --help"
         self.assertFalse(self.requested(command, f"{PR_URL}\nCreate a pull request\n"))
+
+    def test_help_inside_quoted_body_still_requests_review(self):
+        self.assertTrue(self.requested('gh pr create -t test -b "Update --help text"', f"{PR_URL}\n"))
+
+    def test_help_followed_by_separator_is_detected(self):
+        command = "gh pr view 7 --json url -q .url && gh pr create --help; echo done"
+        self.assertFalse(self.requested(command, f"{PR_URL}\nCreate a pull request\ndone\n"))
+
+    def test_env_prefix_and_full_path_request_review(self):
+        self.assertTrue(self.requested("GH_TOKEN=x /opt/homebrew/bin/gh pr create -t t", f"{PR_URL}\n"))
+
+    def test_unparsable_command_asks_for_manual_request(self):
+        payload = {"tool_input": {"command": 'gh pr create -b "open'}, "tool_response": {"stdout": f"{PR_URL}\n"}}
+        result = subprocess.run([str(self.hook)], input=json.dumps(payload), capture_output=True,
+                                text=True, env=self.env, timeout=30)
+        self.assertIn("해석하지 못해", result.stdout)
+
+    def test_unparsable_command_without_url_is_silent(self):
+        payload = {"tool_input": {"command": "cat <<'EOF'\ngh pr create isn't run\nEOF"}, "tool_response": {"stdout": "ok\n"}}
+        result = subprocess.run([str(self.hook)], input=json.dumps(payload), capture_output=True,
+                                text=True, env=self.env, timeout=30)
+        self.assertEqual(result.stdout, "")
 
     def test_web_does_not_request_review(self):
         self.assertFalse(self.requested("gh pr create --web", f"{PR_URL}\n"))

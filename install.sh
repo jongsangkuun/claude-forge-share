@@ -409,11 +409,12 @@ install_plugins() {
 }
 
 # 사용자 범위에 같은 이름이 없을 때만 등록한다.
-# claude mcp get 은 프로젝트 범위 등록도 찾으므로 사용자 범위가 저장되는 ~/.claude.json 의 mcpServers 를 본다.
+# claude mcp get 은 프로젝트 범위 등록도 찾으므로 사용자 범위가 저장되는 설정 파일의 mcpServers 를 본다.
+# CLAUDE_CONFIG_DIR 이 있으면 claude 도 그 안의 .claude.json 을 쓴다.
 add_mcp_server() {
-    local name="$1"
+    local name="$1" config="${CLAUDE_CONFIG_DIR:-$HOME}/.claude.json"
     shift
-    if jq -e --arg n "$name" '.mcpServers[$n] != null' "$HOME/.claude.json" >/dev/null 2>&1; then
+    if jq -e --arg n "$name" '.mcpServers[$n] != null' "$config" >/dev/null 2>&1; then
         echo "  그대로 둠: MCP $name"
     elif claude mcp add -s user "$name" "$@" >/dev/null; then
         echo "  등록: MCP $name"
