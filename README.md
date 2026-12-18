@@ -39,7 +39,7 @@ Claude Code, `git`, `python3`, `jq` 가 먼저 설치돼 있어야 합니다. ma
 | `interaction.md` | 한국어로 답변, 가정을 먼저 밝히기, 결론 먼저, 비유로 설명, `WebFetch` 금지 |
 | `verification.md` | 실행 결과 없이 완료를 말하지 않기 |
 | `coding-style.md` | 불변성, 작은 파일·함수, 오류 처리, 입력 검증 |
-| `git-workflow-v2.md` | 한국어 커밋 메시지 규칙, PR 작성 절차 |
+| `git-workflow-v2.md` | 한국어 커밋 메시지 규칙(타입·예시, AI 표기 금지), PR 템플릿과 작성 절차 |
 | `security.md` | 커밋 전 보안 점검, 비밀값 관리 |
 | `date-calculation.md` | 날짜 계산은 암산하지 않고 `date`·`python3` 로 |
 | `testing.md` | 테스트 작성 기준 (테스트 파일을 다룰 때만 적용) |
