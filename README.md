@@ -95,13 +95,13 @@ macOS 와 Linux 에서 동작하고, Windows 는 WSL 에서 설치합니다.
 - Git 이 2.54 보다 낮으면 적용되지 않고, `install.sh` 가 경고합니다.
 - 알려진 키 형식과 무작위성이 높은 문자열을 찾으므로 단순한 비밀번호는 놓칠 수 있습니다.
 
-### codex PR 리뷰 파이프라인 (기본, 프로젝트별로 켬)
+### codex PR 리뷰 파이프라인 (기본, 전역으로 켬)
 
 Claude Code 가 PR 을 올리면 옆 pane 의 codex(Codex CLI)가 리뷰 댓글을 달고, Claude Code 가 그 리뷰를 읽고 고칩니다. 기본 환경인 herdr 안에서 Claude Code 를 실행할 때 동작합니다. herdr 밖에서는 아무 일도 하지 않습니다.
 
 | 파일 | 시점 | 하는 일 |
 |------|------|---------|
-| `codex-review-pane.sh` | 세션 시작 | Claude Code pane 오른쪽에 codex pane 을 띄움. 살아 있는 pane 이 있으면 다시 쓰고, 터미널 ID 는 `~/.claude/codex-review/` 에 적어 둠 |
+| `codex-review-pane.sh` | 세션 시작 | Claude Code pane 오른쪽에 codex pane 을 띄움. 같은 프로젝트에서 띄운 pane 이 살아 있으면 다시 쓰고(프로젝트가 바뀌면 새로 띄움), 터미널 ID 는 `~/.claude/codex-review/<터미널>`, 작업 경로는 `<터미널>.cwd` 에 적어 둠 |
 | `codex-review-request.sh` | Bash 실행 후 | `gh pr create` 출력에 주소만 있는 줄이 하나면 codex 에 리뷰를 요청하고 (`--help`·`--web` 는 건너뜀, 서로 다른 주소가 여럿이면 알리기만 함), Claude Code 에 "기다렸다가 리뷰를 읽고 반영" 지시를 넣음 |
 | `codex-review-prompt.md` | — | codex 가 따르는 리뷰 절차와 댓글 형식. 프로젝트에 `.claude/codex-review-prompt.md` 가 있으면 그것을 씀 |
 
@@ -112,7 +112,7 @@ Claude Code 가 PR 을 올리면 옆 pane 의 codex(Codex CLI)가 리뷰 댓글�
 3. codex 가 PR 을 읽고 리뷰 하나(`COMMENT`)로 줄별 댓글 작성. 코드는 고치지 않음
 4. codex 가 `herdr-core send` 로 끝났음을 알림 → Claude Code 가 리뷰를 읽고, 타당한 지적만 고쳐 커밋·push
 
-전역 `settings.json` 에는 연결하지 않았습니다. 쓸 프로젝트의 `.claude/settings.local.json` 에 아래를 넣습니다.
+이 두 훅은 저장소 `settings.json` 에 들어 있어 `./install.sh` 가 전역 `~/.claude/settings.json` 에 합칩니다. 그래서 **설치하면 모든 프로젝트에서 자동으로** 동작합니다 — 따로 프로젝트별 설정을 넣지 않아도 됩니다. 켜지는 조건은 그대로입니다: herdr 안에서 Claude Code 를 돌리고 codex·jq 가 깔려 있을 때만 동작하고, 그 밖에서는 아무 일도 하지 않습니다.
 
 ```json
 {
@@ -126,6 +126,8 @@ Claude Code 가 PR 을 올리면 옆 pane 의 codex(Codex CLI)가 리뷰 댓글�
   }
 }
 ```
+
+예전에 이 파이프라인을 프로젝트별 `.claude/settings.local.json` 에 직접 넣어 두었다면, 이제 전역에 들어오므로 같은 훅이 두 번 돕니다(codex pane 이 두 개 뜨거나 리뷰 요청이 두 번 감). 그 프로젝트의 `.claude/settings.local.json` 에서 위 `codex-review-pane.sh`·`codex-review-request.sh` 항목을 지워 중복을 없앱니다.
 
 - 필요한 것: herdr(`herdr-core`, `herdr-app`), `codex`, `gh`, `jq`
 - agy PR 리뷰 훅을 쓰던 프로젝트는 `git pull` 뒤 옛 훅 파일(`agy-review-*`)이 없어져 훅이 실행되지 않습니다. 그 프로젝트의 `.claude/settings.local.json` 에서 `agy-review-pane.sh`·`agy-review-request.sh` 를 `codex-review-*` 로 바꾸고, `.claude/agy-review-prompt.md` 를 두었다면 `.claude/codex-review-prompt.md` 로 이름을 바꾼 뒤 리뷰자 표기를 `[Codex-{모델명}-Review]` 로 고칩니다. 이 저장소를 이전 커밋으로 되돌릴 때는 설정도 옛 이름으로 되돌립니다.
