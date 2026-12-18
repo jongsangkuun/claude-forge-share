@@ -10,6 +10,8 @@ Claude Code 글로벌 설정 묶음입니다. [sangrokjung/claude-forge](https:/
 | `cc-chips-custom/` | 상태줄 |
 | 플러그인 | superpowers, andrej-karpathy-skills (설치 중에 받음) |
 | 단독 스킬 | code-review-skill (설치 중에 받음) |
+| `skills/` | review-flow, context7-mcp (`~/.claude/skills` 로 링크) |
+| MCP 서버 | context7, serena (설치 중에 등록) |
 | 다른 도구 | Gemini CLI, Codex 용 전역 지침 파일 (`rules/` 를 묶어 내보냄), codex·agy 용 훅 (`agent-hooks/`) |
 
 ## 준비물
@@ -32,12 +34,12 @@ cd ~/claude-forge-share
 
 `install.sh` 가 하는 일:
 
-1. `~/.claude` 의 `rules`, `hooks`, `cc-chips-custom` 을 이 저장소로 가는 링크로 바꿉니다. 이미 있던 것은 지우지 않고 `~/.claude/backups/claude-forge-share-<날짜>/` 로 옮깁니다.
+1. `~/.claude` 의 `rules`, `hooks`, `cc-chips-custom` 과 `skills/review-flow`, `skills/context7-mcp` 를 이 저장소로 가는 링크로 바꿉니다. 이미 있던 것은 지우지 않고 `~/.claude/backups/claude-forge-share-<날짜>/` 로 옮깁니다.
 2. 이 저장소의 `settings.json` 을 `~/.claude/settings.json` 에 합칩니다. 같은 키는 저장소 값으로 덮어쓰고, 그 컴퓨터에만 있는 키와 훅(터미널·에이전트 관리 앱이 써넣은 것)은 남깁니다. `~/.claude/hooks/` 를 가리키는 훅은 저장소 것으로 보고 저장소 내용으로 바꿉니다.
 3. `~/.gemini`, `~/.codex` 폴더가 있으면 `rules/` 를 묶어 `GEMINI.md`, `AGENTS.md` 로 내보냅니다. codex 와 agy 가 있으면 훅도 각 도구의 `hooks.json` 에 합칩니다. codex 는 `/hooks` 에서 새 훅을 승인해야 실행됩니다.
 4. 전역 git 설정에 커밋 전 키 검사 훅을 등록하고, `gitleaks` 가 없으면 Homebrew 로 설치한 뒤, 가짜 키 커밋이 막히는지 확인합니다. Git 이 2.54 보다 낮으면 경고하고 건너뜁니다.
 5. 대화 기록, 프로젝트 메모리, 직접 만든 스킬·명령 등 `~/.claude` 의 나머지는 건드리지 않습니다.
-6. 스킬 1개와 플러그인 2개를 설치할지 묻습니다.
+6. 스킬 1개, 플러그인 2개, MCP 서버 2개(context7, serena)를 설치할지 묻습니다. MCP 서버는 같은 이름이 이미 있으면 그대로 두고, serena 는 `serena` 명령이 있을 때만 등록합니다.
 
 링크와 설정만 맞추려면 `./install.sh --links-only` 를 씁니다. 이때 키 검사 훅은 등록하지만 `gitleaks` 는 설치하지 않습니다. 다시 실행해도 됩니다.
 
@@ -45,8 +47,9 @@ cd ~/claude-forge-share
 
 | 종류 | 스킬 | 받는 방법 | 설치 위치 |
 |------|------|-----------|-----------|
-| 플러그인 | `superpowers:*` 14개 (기준 6.0.3), `andrej-karpathy-skills:*` 1개 (기준 1.0.0) | `install.sh` 가 마켓플레이스에서 설치 | `~/.claude/plugins/cache/` |
+| 플러그인 | `superpowers:*` 15개 (기준 7.1.0), `andrej-karpathy-skills:*` 1개 (기준 1.0.0) | `install.sh` 가 마켓플레이스에서 설치 | `~/.claude/plugins/cache/` |
 | 단독 스킬 | `code-review-skill` (커밋 `4850184`) | `install.sh` 가 정해 둔 커밋을 클론 | `~/.claude/skills/code-review-skill/` |
+| 이 저장소 | `review-flow`, `context7-mcp` | `install.sh` 가 링크 | `~/.claude/skills/<이름>` → 이 저장소 `skills/<이름>` |
 | 계정 동기화 | `anthropic-skills:*` (docx, pdf, xlsx 등) | 로그인하면 자동 | `~/.claude/skills/synced/` |
 | 내장 | `code-review`, `simplify`, `init` 등 | Claude Code 에 포함 | 파일 없음 |
 
@@ -89,7 +92,7 @@ Claude Code 안에서 실행합니다.
 - **모델·테마는 취향입니다.** `model`(`fable`), `theme`, `tui` 를 `/config` 로 바꾸면 그 컴퓨터의 `~/.claude/settings.json` 만 바뀌고, 다음 `./install.sh` 때 저장소 값으로 돌아갑니다. 모든 컴퓨터에 적용하려면 이 저장소의 `settings.json` 을 고치고 `./install.sh` 를 다시 실행합니다.
 - **키 검사는 모든 저장소에 적용됩니다.** `gitleaks` 를 지우거나 이 저장소 폴더를 옮기면 모든 커밋이 막힙니다. 오탐 처리와 저장소별로 끄는 방법은 README 에 있습니다.
 - **커밋 규칙은 한국어 기준입니다.** `rules/git-workflow-v2.md` 에 있습니다. 저장소의 `CLAUDE.md` 에 다른 규칙이 있으면 그쪽이 우선합니다.
-- **갱신:** `git pull` 로 받습니다. `rules`, `hooks`, 상태줄은 Claude Code 에 바로 반영됩니다. `settings.json`·스킬·플러그인 기준이 바뀌었거나 Gemini CLI·Codex 에도 규칙을 반영하려면 `./install.sh` 를 다시 실행합니다.
+- **갱신:** `git pull` 로 받습니다. `rules`, `hooks`, 상태줄, 링크된 스킬은 Claude Code 에 바로 반영됩니다. `settings.json`·스킬·플러그인 기준이 바뀌었거나 Gemini CLI·Codex 에도 규칙을 반영하려면 `./install.sh` 를 다시 실행합니다.
 
 ## 되돌리기
 
@@ -98,6 +101,8 @@ Claude Code 안에서 실행합니다.
 git config --global --remove-section hook.claude-forge-secret-scan   # 먼저 실행 (안 하면 커밋이 막힘)
 cd ~/.claude && rm rules hooks cc-chips-custom
 rm -rf skills/code-review-skill
+rm skills/review-flow skills/context7-mcp   # 링크만 지움
+claude mcp remove -s user context7; claude mcp remove -s user serena   # 계속 쓸 거면 생략
 rm -f ~/.gemini/GEMINI.md ~/.codex/AGENTS.md   # 내보낸 지침 파일
 # 백업이 있었다면 (settings.json 은 백업본으로 덮어씁니다)
 mv -f backups/claude-forge-share-<날짜>/* .

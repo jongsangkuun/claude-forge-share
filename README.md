@@ -27,8 +27,9 @@ Claude Code, `git`, `python3`, `jq` 가 먼저 설치돼 있어야 합니다. ma
 | `hooks/` | 도구 호출 전후에 실행되는 스크립트 6개, 커밋 전 키 검사 훅 1개, 프로젝트별로 켜는 codex PR 리뷰 훅 2개·agy 문서 리뷰 훅 2개 | `~/.claude/hooks` 로 링크 |
 | `agent-hooks/` | 같은 훅을 codex, agy 에 연결하는 설정 | 각 도구의 `hooks.json` 에 병합 |
 | `cc-chips-custom/` | 상태줄 | `~/.claude/cc-chips-custom` 으로 링크 |
+| `skills/` | 직접 쓰는 스킬 `review-flow`, `context7-mcp` 와 agy 문서 리뷰용 스킬 | 앞의 두 스킬만 `~/.claude/skills/<이름>` 으로 링크 |
 | `settings.json` | 권한, 훅 연결, 플러그인 활성화, 기본 모델·테마 | `~/.claude/settings.json` 에 병합 |
-| `install.sh` | 위 항목을 연결하고 스킬·플러그인을 설치, 규칙을 다른 도구로 내보냄, 전역 git 키 검사 훅 등록 | 직접 실행 |
+| `install.sh` | 위 항목을 연결하고 스킬·플러그인·MCP 서버를 설치, 규칙을 다른 도구로 내보냄, 전역 git 키 검사 훅 등록 | 직접 실행 |
 
 ### 규칙
 
@@ -158,15 +159,32 @@ Claude Code 가 쓴 스펙·구현 계획 문서를, 구현 명령을 받았을 
 
 ### 스킬
 
-아래 스킬의 본문은 이 저장소에 없고, `install.sh` 가 정해 둔 출처에서 받습니다. 이 저장소에 있는 `skills/security-side-effect-review` 는 agy 문서 리뷰 훅이 직접 읽으므로 따로 설치하지 않습니다.
+이 저장소에 있는 스킬은 `install.sh` 가 `~/.claude/skills/<이름>` 으로 하나씩 링크하므로 `git pull` 만으로 반영됩니다. 직접 만든 다른 스킬은 건드리지 않습니다.
+
+| 스킬 | 내용 |
+|------|------|
+| `review-flow` | `/review-flow` 로만 실행. 변경을 위험도(낮음·일반·높음)로 나눠 Codex 리뷰를 백그라운드로 돌리고, `--next` 를 주면 리뷰 중에 다음 작업을 새 Git Worktree 에서 진행 |
+| `context7-mcp` | 라이브러리·프레임워크 질문에 Context7 MCP 로 최신 문서를 확인. [upstash/context7](https://github.com/upstash/context7) (MIT) 에서 가져옴 |
+| `security-side-effect-review` | agy 문서 리뷰 훅이 직접 읽음. 링크하지 않음 |
+
+아래 스킬의 본문은 이 저장소에 없고, `install.sh` 가 정해 둔 출처에서 받습니다.
 
 | 스킬 | 출처 | 기준 |
 |------|------|------|
-| `superpowers:*` 14개 | [obra/superpowers-marketplace](https://github.com/obra/superpowers-marketplace) 플러그인 | 6.0.3 |
+| `superpowers:*` 15개 | [obra/superpowers-marketplace](https://github.com/obra/superpowers-marketplace) 플러그인 | 7.1.0 |
 | `andrej-karpathy-skills:karpathy-guidelines` | [forrestchang/andrej-karpathy-skills](https://github.com/forrestchang/andrej-karpathy-skills) 플러그인 | 1.0.0 |
 | `code-review-skill` | [awesome-skills/code-review-skill](https://github.com/awesome-skills/code-review-skill) | 커밋 `4850184` |
 
 플러그인은 버전을 고정할 수 없어, 설치된 버전이 기준과 다르면 `install.sh` 가 알려 주기만 합니다.
+
+### MCP 서버
+
+`install.sh` 가 사용자 범위(`claude mcp add -s user`)로 등록합니다. 같은 이름이 이미 있으면 키·헤더를 지우지 않도록 그대로 둡니다.
+
+| 서버 | 등록 내용 | 비고 |
+|------|-----------|------|
+| `context7` | HTTP `https://mcp.context7.com/mcp` | `rules/context7.md` 가 씀. 키 없이 등록하므로 호출 한도를 늘리려면 직접 `Authorization` 헤더를 넣어 다시 등록 |
+| `serena` | `serena start-mcp-server --context claude-code --project-from-cwd` | `serena` 명령이 있을 때만 등록. 없으면 [oraios/serena](https://github.com/oraios/serena) 설치 후 다시 실행 |
 
 ## Gemini CLI, Codex
 
@@ -194,7 +212,7 @@ git pull
 ./install.sh
 ```
 
-`rules/`, `hooks/`, 상태줄은 `git pull` 만으로 Claude Code 에 반영됩니다. `settings.json`, 스킬 커밋, 플러그인 기준이 바뀌었을 때와 Gemini CLI·Codex 에 규칙을 반영할 때는 `./install.sh` 를 다시 실행해야 합니다.
+`rules/`, `hooks/`, 상태줄, 링크된 스킬은 `git pull` 만으로 Claude Code 에 반영됩니다. `settings.json`, 스킬 커밋, 플러그인 기준, 링크할 스킬·MCP 서버가 바뀌었을 때와 Gemini CLI·Codex 에 규칙을 반영할 때는 `./install.sh` 를 다시 실행해야 합니다.
 
 ## 라이선스
 
