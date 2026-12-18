@@ -39,7 +39,7 @@ cd ~/claude-forge-share
 3. `~/.gemini`, `~/.codex` 폴더가 있으면 `rules/` 를 묶어 `GEMINI.md`, `AGENTS.md` 로 내보냅니다. codex 와 agy 가 있으면 훅도 각 도구의 `hooks.json` 에 합칩니다. codex 는 `/hooks` 에서 새 훅을 승인해야 실행됩니다.
 4. 전역 git 설정에 커밋 전 키 검사 훅을 등록하고, `gitleaks` 가 없으면 Homebrew 로 설치한 뒤, 가짜 키 커밋이 막히는지 확인합니다. Git 이 2.54 보다 낮으면 경고하고 건너뜁니다.
 5. 대화 기록, 프로젝트 메모리, 직접 만든 스킬·명령 등 `~/.claude` 의 나머지는 건드리지 않습니다.
-6. 스킬 1개, 플러그인 2개, MCP 서버 2개(context7, serena)를 설치할지 묻습니다. MCP 서버는 같은 이름이 이미 있으면 그대로 두고, serena 는 `serena` 명령이 있을 때만 등록합니다.
+6. 스킬 1개, 플러그인 2개, MCP 서버 2개(context7, serena)를 설치할지 묻습니다. MCP 서버는 사용자 범위에 같은 이름이 이미 있으면 그대로 두고, serena 는 `serena` 명령이 있을 때만 등록합니다.
 
 링크와 설정만 맞추려면 `./install.sh --links-only` 를 씁니다. 이때 키 검사 훅은 등록하지만 `gitleaks` 는 설치하지 않습니다. 다시 실행해도 됩니다.
 
@@ -102,7 +102,11 @@ git config --global --remove-section hook.claude-forge-secret-scan   # 먼저 �
 cd ~/.claude && rm rules hooks cc-chips-custom
 rm -rf skills/code-review-skill
 rm skills/review-flow skills/context7-mcp   # 링크만 지움
-claude mcp remove -s user context7; claude mcp remove -s user serena   # 계속 쓸 거면 생략
+# 설치할 때 "등록: MCP <이름>" 으로 나온 서버만 지웁니다. "그대로 둠" 으로 나온 서버는 설치 전부터 있던 것이라 지우지 않습니다.
+claude mcp remove -s user <이름>
+# 스킬 백업이 있었다면 먼저 제자리로 (아래 일괄 이동은 skills 밖에 풀어 놓습니다)
+mv backups/claude-forge-share-<날짜>/skills-review-flow skills/review-flow
+mv backups/claude-forge-share-<날짜>/skills-context7-mcp skills/context7-mcp
 rm -f ~/.gemini/GEMINI.md ~/.codex/AGENTS.md   # 내보낸 지침 파일
 # 백업이 있었다면 (settings.json 은 백업본으로 덮어씁니다)
 mv -f backups/claude-forge-share-<날짜>/* .

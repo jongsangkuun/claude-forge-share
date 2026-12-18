@@ -91,7 +91,7 @@ Claude Code 가 PR 을 올리면 옆 pane 의 codex(Codex CLI)가 리뷰 댓글�
 | 파일 | 시점 | 하는 일 |
 |------|------|---------|
 | `codex-review-pane.sh` | 세션 시작 | Claude Code pane 오른쪽에 codex pane 을 띄움. 살아 있는 pane 이 있으면 다시 쓰고, 터미널 ID 는 `~/.claude/codex-review/` 에 적어 둠 |
-| `codex-review-request.sh` | Bash 실행 후 | `gh pr create` 출력의 마지막 줄이 PR 주소면 codex 에 리뷰를 요청하고, Claude Code 에 "기다렸다가 리뷰를 읽고 반영" 지시를 넣음 |
+| `codex-review-request.sh` | Bash 실행 후 | `gh pr create` 출력에 주소만 있는 줄이 하나면 codex 에 리뷰를 요청하고 (`--help`·`--web` 는 건너뜀, 서로 다른 주소가 여럿이면 알리기만 함), Claude Code 에 "기다렸다가 리뷰를 읽고 반영" 지시를 넣음 |
 | `codex-review-prompt.md` | — | codex 가 따르는 리뷰 절차와 댓글 형식. 프로젝트에 `.claude/codex-review-prompt.md` 가 있으면 그것을 씀 |
 
 흐름은 이렇습니다.
@@ -179,7 +179,7 @@ Claude Code 가 쓴 스펙·구현 계획 문서를, 구현 명령을 받았을 
 
 ### MCP 서버
 
-`install.sh` 가 사용자 범위(`claude mcp add -s user`)로 등록합니다. 같은 이름이 이미 있으면 키·헤더를 지우지 않도록 그대로 둡니다.
+`install.sh` 가 사용자 범위(`claude mcp add -s user`)로 등록합니다. 사용자 범위에 같은 이름이 이미 있으면 키·헤더를 지우지 않도록 그대로 둡니다. 프로젝트 범위에만 있는 서버는 사용자 범위로 새로 등록합니다.
 
 | 서버 | 등록 내용 | 비고 |
 |------|-----------|------|
