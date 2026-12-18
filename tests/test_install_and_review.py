@@ -124,6 +124,8 @@ class CodexReviewRequestTest(unittest.TestCase):
         hooks.mkdir()
         shutil.copy(REPO / "hooks" / "codex-review-request.sh", hooks)
         shutil.copy(REPO / "hooks" / "codex-review-prompt.md", hooks)
+        if (REPO / "hooks" / "pr_create_command.py").exists():
+            shutil.copy(REPO / "hooks" / "pr_create_command.py", hooks)
         pane = hooks / "codex-review-pane.sh"
         pane.write_text("#!/bin/bash\necho t9\n")
         pane.chmod(0o755)
@@ -179,6 +181,23 @@ class CodexReviewRequestTest(unittest.TestCase):
 
     def test_newline_inside_quoted_body_is_not_a_separator(self):
         self.assertTrue(self.requested('gh pr create -t t -b "line1\n--help\nline3"', f"{PR_URL}\n"))
+
+    def test_heredoc_body_is_not_a_command(self):
+        command = "cat <<'EOF'\ngh pr create --fill\nhttps://github.com/a/b/pull/7\nEOF\necho done"
+        self.assertFalse(self.requested(command, f"gh pr create --fill\n{PR_URL}\ndone\n"))
+
+    def test_command_after_heredoc_is_found(self):
+        command = "cat <<EOF > body.md\nnotes --web\nEOF\ngh pr create -F body.md"
+        self.assertTrue(self.requested(command, f"{PR_URL}\n"))
+
+    def test_comment_options_are_ignored(self):
+        self.assertTrue(self.requested("gh pr create --fill # --web 대신 CLI로 생성", f"{PR_URL}\n"))
+
+    def test_command_after_comment_line_is_kept(self):
+        self.assertTrue(self.requested("git push # 먼저 올림\ngh pr create --fill", f"{PR_URL}\n"))
+
+    def test_hash_inside_word_is_not_a_comment(self):
+        self.assertFalse(self.requested("gh pr create -t issue#1 --web", f"{PR_URL}\n"))
 
     def test_web_does_not_request_review(self):
         self.assertFalse(self.requested("gh pr create --web", f"{PR_URL}\n"))
