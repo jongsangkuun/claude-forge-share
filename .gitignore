@@ -31,3 +31,6 @@ venv/
 # Archive
 archive/
 reports/
+
+# Serena (프로젝트 설정·메모리)
+.serena/
