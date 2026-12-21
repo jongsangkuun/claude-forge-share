@@ -82,7 +82,7 @@ Context7 은 단순히 서버 하나가 아니라, **"서버 + 스킬 + 규칙"*
 
 ## 더 보기
 
-- 스킬·herdr 의 큰 그림: [herdr 와 스킬, 쉽게 이해하기](../herdr-and-skills-easy-guide.md)
+- 스킬·herdr 의 큰 그림: [herdr 와 스킬, 쉽게 이해하기](herdr-and-skills-easy-guide.md)
 - 같은 폴더의 다른 설명: [superpowers](superpowers.md) · [serena](serena.md)
 - 규칙 원문: [rules/context7.md](../rules/context7.md)
 

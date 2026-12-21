@@ -2,7 +2,7 @@
 
 > 이 글은 `claude-forge-share` 를 처음 쓰는 사람을 위한 안내입니다.
 > 어려운 설정 이야기는 빼고, **herdr 가 무엇이고 스킬이 무엇인지** 그림부터 잡는 데 집중합니다.
-> 자세한 설치·옵션은 [README.md](README.md) 와 [SETUP.ko.md](SETUP.ko.md) 를 보세요.
+> 자세한 설치·옵션은 [README.md](../README.md) 와 [SETUP.ko.md](../SETUP.ko.md) 를 보세요.
 
 ---
 
@@ -220,4 +220,4 @@ Claude Code 는 평소엔 자기 판단대로 움직이지만, 상황이 어떤 
 
 ---
 
-*이 문서는 개념 소개용입니다. 정확한 명령·옵션·조건은 항상 [README.md](README.md) 를 기준으로 삼으세요.*
+*이 문서는 개념 소개용입니다. 정확한 명령·옵션·조건은 항상 [README.md](../README.md) 를 기준으로 삼으세요.*

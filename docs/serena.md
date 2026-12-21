@@ -82,7 +82,7 @@ MCP 서버가 등록돼 있으면 Claude Code 가 **필요할 때 알아서** Se
 
 ## 더 보기
 
-- 스킬·herdr 의 큰 그림: [herdr 와 스킬, 쉽게 이해하기](../herdr-and-skills-easy-guide.md)
+- 스킬·herdr 의 큰 그림: [herdr 와 스킬, 쉽게 이해하기](herdr-and-skills-easy-guide.md)
 - 같은 폴더의 다른 설명: [superpowers](superpowers.md) · [context7](context7.md)
 - 원 저장소: [oraios/serena](https://github.com/oraios/serena)
 

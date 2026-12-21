@@ -94,7 +94,7 @@ Claude Code 는 평소엔 자기 판단으로 움직입니다. 그런데 그러�
 
 ## 더 보기
 
-- 스킬·herdr 의 큰 그림: [herdr 와 스킬, 쉽게 이해하기](../herdr-and-skills-easy-guide.md)
+- 스킬·herdr 의 큰 그림: [herdr 와 스킬, 쉽게 이해하기](herdr-and-skills-easy-guide.md)
 - 같은 폴더의 다른 설명: [context7](context7.md) · [serena](serena.md)
 - 설치되는 플러그인·스킬 목록: [README.md](../README.md) 의 "스킬" 항목
 
