@@ -1,4 +1,4 @@
-# claude-forge-share
+# herdr-agent-kit
 
 어느 컴퓨터에서든 같은 규칙·훅·스킬로 Claude Code 를 쓰기 위한 글로벌 설정 묶음입니다.
 
@@ -8,8 +8,8 @@
 ## 빠른 설치
 
 ```bash
-git clone https://github.com/jongsangkuun/claude-forge-share.git ~/claude-forge-share
-cd ~/claude-forge-share
+git clone https://github.com/jongsangkuun/herdr-agent-kit.git ~/herdr-agent-kit
+cd ~/herdr-agent-kit
 ./install.sh              # 기본: Claude Code + Codex
 ./install.sh --with-agy   # 선택: agy 도 연결
 ```
@@ -220,7 +220,7 @@ codex 에는 훅도 일부 연결하고, `--with-agy` 면 agy 에도 연결합�
 ## 갱신
 
 ```bash
-cd ~/claude-forge-share
+cd ~/herdr-agent-kit
 git pull
 ./install.sh
 ```
