@@ -1,6 +1,6 @@
 # herdr 와 스킬, 쉽게 이해하기
 
-> 이 글은 `claude-forge-share` 를 처음 쓰는 사람을 위한 안내입니다.
+> 이 글은 `herdr-agent-kit` 을 처음 쓰는 사람을 위한 안내입니다.
 > 어려운 설정 이야기는 빼고, **herdr 가 무엇이고 스킬이 무엇인지** 그림부터 잡는 데 집중합니다.
 > 자세한 설치·옵션은 [README.md](README.md) 와 [SETUP.ko.md](SETUP.ko.md) 를 보세요.
 
