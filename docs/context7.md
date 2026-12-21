@@ -75,7 +75,7 @@ Context7 은 단순히 서버 하나가 아니라, **"서버 + 스킬 + 규칙"*
 ## 4. 알아 두면 좋은 것
 
 - **키 없이 등록**됩니다. 호출 한도를 늘리고 싶으면 `Authorization` 헤더를 넣어 MCP 서버를 다시 등록하면 됩니다. ([README.md](../README.md) "MCP 서버" 참고)
-- MCP 도구 호출은 이 저장소 훅이 **기록·속도 제한**을 겁니다 (`mcp-usage-tracker.sh`, `rate-limiter.sh`). 그래서 Context7 호출 내역이 `~/.claude/mcp-usage.log` 에 남습니다.
+- MCP 도구 호출은 이 저장소 훅이 **기록**합니다 (`mcp-usage-tracker.sh`). 그래서 Context7 호출 내역이 `~/.claude/mcp-usage.log` 에 남습니다. **속도 제한**(`rate-limiter.sh`)은 원격 세션(`OPENCLAW_SESSION_ID` 가 있을 때)에서만 걸리고, 로컬에서는 기록만 남습니다.
 - Context7 이 응답이 없거나 매칭에 실패하면, Claude Code 는 **그 없이 답하고 "확인 못 했다" 고 밝힙니다.** 멈추지 않아요.
 
 ---

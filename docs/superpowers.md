@@ -21,18 +21,20 @@
 
 플러그인은 그런 **카드 묶음을 통째로 꽂아 넣는 바인더**입니다. 한 장씩 사는 게 아니라, 잘 맞는 카드 여러 장을 **한 번에** 책장에 꽂아 두는 겁니다.
 
-- 이 저장소의 `skills/` 폴더 = 내가 **직접 만든 카드 몇 장** (`review-flow`, `context7-mcp`)
-- **superpowers** = 남이 잘 만들어 둔 **카드 묶음을 통째로 가져온 것** (15장)
+- 이 저장소의 `skills/` 폴더 = 이 저장소에서 **개별 파일로 관리하는 카드 몇 장** (직접 만든 `review-flow`, 외부에서 가져온 `context7-mcp`)
+- **superpowers** = 남이 잘 만들어 둔 **카드 묶음을 플러그인으로 통째로 가져온 것** (15장)
 
 ### 기술적으로
 
 superpowers 는 `install.sh` 가 Claude Code 의 **플러그인 마켓플레이스**에서 받아 옵니다.
 
 ```bash
-# install.sh 가 내부에서 하는 일 (요약)
-/plugin marketplace add obra/superpowers-marketplace
-/plugin install superpowers@superpowers-marketplace
+# install.sh 가 내부에서 실행하는 명령 (요약)
+claude plugin marketplace add obra/superpowers-marketplace
+claude plugin install superpowers@superpowers-marketplace
 ```
+
+> 💡 Claude Code 안에서 슬래시 명령으로 직접 설치할 때는 `/plugin marketplace add …`, `/plugin install …` 를 씁니다. 위 `claude plugin …` 은 **터미널(셸)** 에서 실행하는 형태예요.
 
 플러그인은 설치 명령으로 **버전을 고정할 수 없습니다.** 그래서 이 저장소는 기준 버전(`7.1.0`)만 적어 두고, 설치된 버전이 다르면 `install.sh` 가 **알려 주기만** 합니다. (강제로 맞추지 않아요.)
 
