@@ -184,7 +184,7 @@ Claude Code 가 쓴 스펙·구현 계획 문서를, 구현 명령을 받았을 
 
 | 스킬 | 출처 | 기준 |
 |------|------|------|
-| `superpowers:*` 15개 | [obra/superpowers-marketplace](https://github.com/obra/superpowers-marketplace) 플러그인 | 7.1.0 |
+| `superpowers:*` 15개 | [obra/superpowers-marketplace](https://github.com/obra/superpowers-marketplace) 플러그인 ([쉬운 설명](docs/superpowers.md)) | 7.1.0 |
 | `andrej-karpathy-skills:karpathy-guidelines` | [forrestchang/andrej-karpathy-skills](https://github.com/forrestchang/andrej-karpathy-skills) 플러그인 | 1.0.0 |
 | `code-review-skill` | [awesome-skills/code-review-skill](https://github.com/awesome-skills/code-review-skill) | 커밋 `4850184` |
 
@@ -196,8 +196,8 @@ Claude Code 가 쓴 스펙·구현 계획 문서를, 구현 명령을 받았을 
 
 | 서버 | 등록 내용 | 비고 |
 |------|-----------|------|
-| `context7` | HTTP `https://mcp.context7.com/mcp` | `rules/context7.md` 가 씀. 키 없이 등록하므로 호출 한도를 늘리려면 직접 `Authorization` 헤더를 넣어 다시 등록 |
-| `serena` | `serena start-mcp-server --context claude-code --project-from-cwd` | `serena` 명령이 있을 때만 등록. 없으면 [oraios/serena](https://github.com/oraios/serena) 설치 후 다시 실행 |
+| `context7` | HTTP `https://mcp.context7.com/mcp` | `rules/context7.md` 가 씀. 키 없이 등록하므로 호출 한도를 늘리려면 직접 `Authorization` 헤더를 넣어 다시 등록. [쉬운 설명](docs/context7.md) |
+| `serena` | `serena start-mcp-server --context claude-code --project-from-cwd` | `serena` 명령이 있을 때만 등록. 없으면 [oraios/serena](https://github.com/oraios/serena) 설치 후 다시 실행. [쉬운 설명](docs/serena.md) |
 
 ## Codex, agy
 
