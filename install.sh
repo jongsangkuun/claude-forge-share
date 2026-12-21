@@ -234,9 +234,13 @@ CODEX_HOOKS_FILTER='
         | with_entries(select(.value | length > 0)))
 '
 # agy hooks.json: 최상위 이름이 훅 묶음이라 이 저장소 묶음만 바꾼다.
+# 이 저장소가 소유한 키 = 현재 템플릿 키 + 옛 이름(claude-forge-share). 설치·제거 모두에서
+# 옛 키까지 먼저 지운 뒤, 설치면 현재 키를 다시 넣는다. 이름을 바꿔도 옛 묶음이 고아로 남지 않는다.
 AGY_HOOKS_FILTER='
     ($live[0] // {}) as $l
-    | if $remove then $l | with_entries(select(.key as $k | $repo[0] | has($k) | not)) else $l + $repo[0] end
+    | (["claude-forge-share"] + ($repo[0] | keys)) as $owned
+    | ($l | with_entries(select(.key as $k | $owned | index($k) | not))) as $cleaned
+    | if $remove then $cleaned else $cleaned + $repo[0] end
 '
 
 merge_agent_hooks() {

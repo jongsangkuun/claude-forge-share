@@ -90,8 +90,17 @@ class AgyOptionTest(InstallTestBase):
     def test_with_agy_installs_agy_too(self):
         self.install("--with-agy")
         self.assertTrue((self.home / ".codex" / "hooks.json").is_file())
-        self.assertIn("claude-forge-share", json.loads(self.agy_hooks.read_text()))
+        self.assertIn("herdr-agent-kit", json.loads(self.agy_hooks.read_text()))
         self.assertTrue(self.gemini_rules.is_file())
+
+    def test_reinstall_cleans_legacy_key(self):
+        """옛 이름(claude-forge-share) 으로 설치돼 있던 묶음은 재설치 때 중복 없이 교체된다."""
+        self.agy_hooks.parent.mkdir(parents=True, exist_ok=True)
+        self.agy_hooks.write_text(json.dumps({"claude-forge-share": {"PreToolUse": []}}))
+        self.install("--with-agy")
+        keys = json.loads(self.agy_hooks.read_text())
+        self.assertIn("herdr-agent-kit", keys)
+        self.assertNotIn("claude-forge-share", keys)
 
     def test_with_agy_without_agy_installed_skips(self):
         shutil.rmtree(self.home / ".gemini")
@@ -110,13 +119,21 @@ class AgyOptionTest(InstallTestBase):
         shutil.rmtree(self.home / ".gemini" / "antigravity-cli")
         result = self.call("install_agent_hooks", args="--remove-agent-hooks")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertNotIn("claude-forge-share", json.loads(self.agy_hooks.read_text()))
+        keys = json.loads(self.agy_hooks.read_text())
+        self.assertNotIn("herdr-agent-kit", keys)
+        self.assertNotIn("claude-forge-share", keys)
 
     def test_remove_cleans_agy_without_flag(self):
         self.install("--with-agy")
+        # 옛 이름 묶음이 남아 있어도 제거가 함께 치운다.
+        data = json.loads(self.agy_hooks.read_text())
+        data["claude-forge-share"] = {"PreToolUse": []}
+        self.agy_hooks.write_text(json.dumps(data))
         result = self.call("install_agent_hooks", args="--remove-agent-hooks")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertNotIn("claude-forge-share", json.loads(self.agy_hooks.read_text()))
+        keys = json.loads(self.agy_hooks.read_text())
+        self.assertNotIn("herdr-agent-kit", keys)
+        self.assertNotIn("claude-forge-share", keys)
 
 
 class BaseToolsTest(InstallTestBase):
