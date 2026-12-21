@@ -147,9 +147,9 @@ Claude Code 는 평소엔 자기 판단대로 움직이지만, 상황이 어떤 
 
 ### 기술적으로
 
-스킬은 `SKILL.md` 라는 파일 하나입니다. 맨 위에 "언제 쓰는 스킬인지"(`description`) 를 적고, 아래에 "그때 할 일" 을 단계별로 적습니다. 설치하면 `~/.claude/skills/<이름>/` 에 연결됩니다.
+스킬은 `SKILL.md` 라는 파일 하나입니다. 맨 위에 "언제 쓰는 스킬인지"(`description`) 를 적고, 아래에 "그때 할 일" 을 단계별로 적습니다.
 
-이 저장소에는 스킬이 세 개 있습니다.
+이 저장소에는 스킬이 세 개 있습니다. 설치(`install.sh`) 때 `~/.claude/skills/<이름>/` 으로 연결되는 건 그중 **`review-flow` 와 `context7-mcp` 두 개뿐**입니다. 나머지 `security-side-effect-review` 는 agy 문서 리뷰 훅이 저장소에서 **직접 읽어** 쓰므로, `~/.claude/skills/` 에 없어도 정상입니다 (설치 누락이 아닙니다).
 
 ---
 
@@ -203,7 +203,8 @@ Claude Code 는 평소엔 자기 판단대로 움직이지만, 상황이 어떤 
 1. `README.md` 의 **빠른 설치** 대로 `./install.sh` 를 실행합니다.
 2. **herdr 안에서** Claude Code 를 켭니다. (오른쪽에 Codex 칸이 뜨면 성공입니다.)
 3. Codex 의 `/hooks` 에서 새 훅을 **한 번 승인**합니다. (처음 한 번만 하면 됩니다.)
-4. 코드를 짜고 `gh pr create` 로 PR 을 올려 봅니다 → Codex 리뷰가 자동으로 달리는지 확인합니다.
+4. **Claude Code 에게** 코드를 짜고 PR 까지 올려 달라고 합니다 → Codex 리뷰가 자동으로 달리는지 확인합니다.
+   - 자동 리뷰 훅은 **Claude Code 가 `gh pr create` 를 실행했을 때** 걸립니다. 내가 herdr 셸에서 손으로 `gh pr create` 를 치면 트리거되지 않으니, PR 생성은 Claude Code 에게 맡기세요.
 5. 올리기 전에 미리 보고 싶으면 `/review-flow` 를 써 봅니다.
 
 ---
