@@ -1,5 +1,5 @@
 {
-  "claude-forge-share": {
+  "herdr-agent-kit": {
     "PreToolUse": [
       {
         "matcher": "run_command",

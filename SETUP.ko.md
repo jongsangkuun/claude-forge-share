@@ -27,8 +27,8 @@ Claude Code 글로벌 설정 묶음입니다. [sangrokjung/claude-forge](https:/
 
 ```bash
 # 1. 클론 — 설치 후에도 이 폴더를 지우면 안 됩니다 (~/.claude 가 이 폴더를 링크로 가리킵니다)
-git clone https://github.com/jongsangkuun/claude-forge-share.git ~/claude-forge-share
-cd ~/claude-forge-share
+git clone https://github.com/jongsangkuun/herdr-agent-kit.git ~/herdr-agent-kit
+cd ~/herdr-agent-kit
 
 # 2. 설치
 ./install.sh              # 기본: Claude Code + Codex
@@ -37,7 +37,7 @@ cd ~/claude-forge-share
 
 `install.sh` 가 하는 일:
 
-1. `~/.claude` 의 `rules`, `hooks`, `cc-chips-custom` 과 `skills/review-flow`, `skills/context7-mcp` 를 이 저장소로 가는 링크로 바꿉니다. 이미 있던 것은 지우지 않고 `~/.claude/backups/claude-forge-share-<날짜>/` 로 옮깁니다.
+1. `~/.claude` 의 `rules`, `hooks`, `cc-chips-custom` 과 `skills/review-flow`, `skills/context7-mcp` 를 이 저장소로 가는 링크로 바꿉니다. 이미 있던 것은 지우지 않고 `~/.claude/backups/herdr-agent-kit-<날짜>/` 로 옮깁니다.
 2. 이 저장소의 `settings.json` 을 `~/.claude/settings.json` 에 합칩니다. 같은 키는 저장소 값으로 덮어쓰고, 그 컴퓨터에만 있는 키와 훅(터미널·에이전트 관리 앱이 써넣은 것)은 남깁니다. `~/.claude/hooks/` 를 가리키는 훅은 저장소 것으로 보고 저장소 내용으로 바꿉니다.
 3. `~/.codex` 폴더가 있으면 `rules/` 를 묶어 `AGENTS.md` 로 내보내고, 훅도 codex 의 `hooks.json` 에 합칩니다. `--with-agy` 로 실행하면 agy 에도 같은 일(`~/.gemini/GEMINI.md`, agy `hooks.json`)을 합니다. codex 는 `/hooks` 에서 새 훅을 승인해야 실행됩니다.
 4. 전역 git 설정에 커밋 전 키 검사 훅을 등록하고, `gitleaks` 가 없으면 Homebrew 로 설치한 뒤, 가짜 키 커밋이 막히는지 확인합니다. Git 이 2.54 보다 낮으면 경고하고 건너뜁니다.
@@ -69,7 +69,7 @@ cd ~/claude-forge-share
 | agy | `~/.gemini/GEMINI.md` | `--with-agy` 이고 `~/.gemini` 폴더가 있을 때 |
 
 - 묶은 파일은 복사본입니다. `rules/` 를 고치거나 `git pull` 한 뒤에는 `./install.sh` 를 다시 실행해야 반영됩니다.
-- 이미 있던 지침 파일은 `~/.claude/backups/claude-forge-share-<날짜>/` 로 옮깁니다. 이 스크립트가 만든 파일은 백업 없이 새로 씁니다.
+- 이미 있던 지침 파일은 `~/.claude/backups/herdr-agent-kit-<날짜>/` 로 옮깁니다. 이 스크립트가 만든 파일은 백업 없이 새로 씁니다.
 - 도구를 나중에 설치했다면 한 번 실행해 폴더가 생긴 뒤 `./install.sh` 를 다시 실행합니다.
 - codex(`--with-agy` 면 agy 도)에는 훅도 일부 연결합니다. 어떤 훅인지는 README 에 있습니다. `settings.json` 의 권한, 스킬·플러그인은 Claude Code 에만 적용됩니다.
 - 규칙에는 Claude Code 전용 표현(`WebFetch` 금지, `superpowers:*` 스킬 이름)이 그대로 들어 있습니다. `testing.md` 는 Claude Code 에서는 테스트 파일을 다룰 때만 적용되지만, 묶은 파일에서는 항상 적용됩니다.
@@ -109,23 +109,23 @@ rm skills/review-flow skills/context7-mcp   # 링크만 지움
 # 설치할 때 "등록: MCP <이름>" 으로 나온 서버만 지웁니다. "그대로 둠" 으로 나온 서버는 설치 전부터 있던 것이라 지우지 않습니다.
 claude mcp remove -s user <이름>
 # 스킬 백업이 있었다면 먼저 제자리로 (아래 일괄 이동은 skills 밖에 풀어 놓습니다)
-mv backups/claude-forge-share-<날짜>/skills-review-flow skills/review-flow
-mv backups/claude-forge-share-<날짜>/skills-context7-mcp skills/context7-mcp
+mv backups/herdr-agent-kit-<날짜>/skills-review-flow skills/review-flow
+mv backups/herdr-agent-kit-<날짜>/skills-context7-mcp skills/context7-mcp
 # 내보낸 지침 파일: 이 저장소가 만든 파일(첫 줄이 표식)만 지웁니다. 직접 쓰던 파일은 남습니다
 for f in "${CODEX_HOME:-$HOME/.codex}/AGENTS.md" ~/.gemini/GEMINI.md; do
-  head -n 1 "$f" 2>/dev/null | grep -qx '<!-- claude-forge-share 가 rules/ 를 묶어 만든 파일 -->' && rm "$f"
+  head -n 1 "$f" 2>/dev/null | grep -qx '<!-- herdr-agent-kit 가 rules/ 를 묶어 만든 파일 -->' && rm "$f"
 done
 # 설치 때 백업한 지침 파일이 있으면 제자리로 (아래 일괄 이동은 ~/.claude 에 풀어 놓습니다)
 # 백업 이름은 install.sh 와 같이 "폴더 이름(앞의 점 뺌)-파일 이름" 입니다. 링크였던 파일도 링크째 되돌립니다.
-# 설치 뒤 새로 쓴 파일이 있으면 덮어쓰지 않고, 백업을 그 옆 <파일>.claude-forge-share.bak(이미 있으면 .bak.1, .bak.2 …)으로 옮겨 둡니다
-B=backups/claude-forge-share-<날짜>
+# 설치 뒤 새로 쓴 파일이 있으면 덮어쓰지 않고, 백업을 그 옆 <파일>.herdr-agent-kit.bak(이미 있으면 .bak.1, .bak.2 …)으로 옮겨 둡니다
+B=backups/herdr-agent-kit-<날짜>
 codex_dir="${CODEX_HOME:-$HOME/.codex}"; codex_name="$(basename "$codex_dir")"
 for pair in "$B/${codex_name#.}-AGENTS.md|$codex_dir/AGENTS.md" "$B/gemini-GEMINI.md|$HOME/.gemini/GEMINI.md"; do
   src="${pair%%|*}" dst="${pair#*|}"
   [ -f "$src" ] || [ -L "$src" ] || continue
   if [ -e "$dst" ] || [ -L "$dst" ]; then
-    bak="$dst.claude-forge-share.bak"; n=1
-    while [ -e "$bak" ] || [ -L "$bak" ]; do bak="$dst.claude-forge-share.bak.$n"; n=$((n + 1)); done
+    bak="$dst.herdr-agent-kit.bak"; n=1
+    while [ -e "$bak" ] || [ -L "$bak" ]; do bak="$dst.herdr-agent-kit.bak.$n"; n=$((n + 1)); done
     mv "$src" "$bak" && echo "건너뜀: $dst 가 있습니다. 설치 전 파일 $bak 과 직접 비교하세요"
   else
     mv "$src" "$dst"

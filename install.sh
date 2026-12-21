@@ -16,7 +16,7 @@ set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CLAUDE_DIR="$HOME/.claude"
-BACKUP_DIR="$CLAUDE_DIR/backups/claude-forge-share-$(date +%Y%m%d_%H%M%S)"
+BACKUP_DIR="$CLAUDE_DIR/backups/herdr-agent-kit-$(date +%Y%m%d_%H%M%S)"
 LINK_ITEMS=(rules hooks cc-chips-custom)
 # ~/.claude/skills 에 하나씩 연결할 이 저장소의 스킬.
 # security-side-effect-review 는 agy 문서 리뷰 훅이 직접 읽으므로 연결하지 않는다.
@@ -24,7 +24,7 @@ LINK_SKILLS=(review-flow context7-mcp)
 LINKS_ONLY=false
 REMOVE_AGENT_HOOKS=false
 WITH_AGY=false
-BUNDLE_MARKER="<!-- claude-forge-share 가 rules/ 를 묶어 만든 파일 -->"
+BUNDLE_MARKER="<!-- herdr-agent-kit 가 rules/ 를 묶어 만든 파일 -->"
 
 # 단독 스킬: 마켓플레이스에 없어 정해 둔 커밋을 그대로 받는다.
 SKILL_NAME="code-review-skill"
@@ -234,9 +234,13 @@ CODEX_HOOKS_FILTER='
         | with_entries(select(.value | length > 0)))
 '
 # agy hooks.json: 최상위 이름이 훅 묶음이라 이 저장소 묶음만 바꾼다.
+# 이 저장소가 소유한 키 = 현재 템플릿 키 + 옛 이름(claude-forge-share). 설치·제거 모두에서
+# 옛 키까지 먼저 지운 뒤, 설치면 현재 키를 다시 넣는다. 이름을 바꿔도 옛 묶음이 고아로 남지 않는다.
 AGY_HOOKS_FILTER='
     ($live[0] // {}) as $l
-    | if $remove then $l | with_entries(select(.key as $k | $repo[0] | has($k) | not)) else $l + $repo[0] end
+    | (["claude-forge-share"] + ($repo[0] | keys)) as $owned
+    | ($l | with_entries(select(.key as $k | $owned | index($k) | not))) as $cleaned
+    | if $remove then $cleaned else $cleaned + $repo[0] end
 '
 
 merge_agent_hooks() {
